@@ -1,0 +1,407 @@
+{
+  "schema": 2,
+  "runs_sha256": "565cd43ec1976f58fcc6c8b1ae31eaf0b46bd4022d32287a20e69a299b32c09d",
+  "scope": {
+    "simulated_audio": true,
+    "human_listening_verified": false,
+    "hardware_verified": false,
+    "both_phases_fully_accepted": false,
+    "optional_started": false
+  },
+  "progress": {
+    "phase1_engineering": 15,
+    "phase2_engineering": 8,
+    "total": 27,
+    "engineering_verified": 23,
+    "physical_pending": 4,
+    "review_required": 0,
+    "states": {
+      "A01": "engineering_verified",
+      "A02": "engineering_verified",
+      "B01": "engineering_verified",
+      "B02": "engineering_verified",
+      "B03": "engineering_verified",
+      "B04": "engineering_verified",
+      "B05": "engineering_verified",
+      "C01": "engineering_verified",
+      "C02": "engineering_verified",
+      "C03": "engineering_verified",
+      "C04": "engineering_verified",
+      "D01": "engineering_verified",
+      "D02": "engineering_verified",
+      "D03": "engineering_verified",
+      "D04": "engineering_verified",
+      "E01": "engineering_verified",
+      "E02": "awaiting_physical_test",
+      "E03": "engineering_verified",
+      "E04": "engineering_verified",
+      "F01": "engineering_verified",
+      "F02": "awaiting_physical_test",
+      "F03": "awaiting_physical_test",
+      "F04": "awaiting_physical_test",
+      "G01": "engineering_verified",
+      "G02": "engineering_verified",
+      "G03": "engineering_verified",
+      "G04": "engineering_verified"
+    }
+  },
+  "source": {
+    "python_and_web_files": 30,
+    "sha256": "9d7c139c269c63a93d6446c5168a388d892a914c91ba6dc6080147dfab21a721",
+    "run_comparisons": {
+      "latency": {
+        "matched": true,
+        "different_count": 0
+      },
+      "scenes": {
+        "matched": true,
+        "different_count": 0
+      },
+      "endurance": {
+        "matched": true,
+        "different_count": 0
+      },
+      "recovery": {
+        "matched": true,
+        "different_count": 0
+      }
+    },
+    "all_compared_runs_current": true
+  },
+  "phase1": {
+    "warm": {
+      "count": 90,
+      "valid": 90,
+      "rtf_median": 0.2931,
+      "first_p50_ms": 121.55,
+      "first_p95_ms": 138.22,
+      "gaps": 0
+    },
+    "assistant_review": {
+      "n": 30,
+      "usable": 28
+    },
+    "gateway": {
+      "cycles": 5,
+      "after_ack_packets": 0,
+      "restart_same_digest": true
+    },
+    "two_clients": {
+      "elapsed_s": 1812.507,
+      "verified": 100,
+      "byte_exact": 100,
+      "cancellations": 12,
+      "engine_instances": 1,
+      "oom": false
+    },
+    "per_client": {
+      "codex": 50,
+      "dsh": 50
+    }
+  },
+  "queued_cancel": {
+    "fragments_sent": 500,
+    "flushes_sent": 500,
+    "queued_pcm_bytes": 0,
+    "cancel_ack_ms": 0.354,
+    "reuse": {
+      "bytes": 115200,
+      "same_bytes": true
+    }
+  },
+  "frontend": {
+    "recognition": {
+      "partials": 30,
+      "finals": 30,
+      "partial_updates": 444,
+      "stream_phone_error_mean": 0.0556,
+      "final_phone_error_mean": 0.022
+    },
+    "turns": {
+      "threshold": 0.81,
+      "pauses": 10,
+      "premature": 0,
+      "slow_ends": 9,
+      "median_end_ms": 850.0
+    },
+    "streaming": {
+      "unpaced": 5,
+      "unpaced_early_text": 5,
+      "unpaced_early_audio": 2
+    },
+    "tasks": {
+      "timeouts": 1,
+      "cancelled": 1,
+      "unchanged_terminal_replays": 3,
+      "unknown_job_denials": 3
+    },
+    "overlap": {
+      "job_ms": 3770.0,
+      "audio_ms": 460.33,
+      "interrupted_ms": 1681.8,
+      "release_ms": 149.6,
+      "late_result_history_only": true
+    },
+    "recovery": {
+      "sessions": 3,
+      "offline_observed": true,
+      "physical_network_changed": false,
+      "old_operations_rejected": 2,
+      "fresh_voice_turn": true
+    },
+    "ui": {
+      "reader_and_device_views": 14,
+      "switch_and_exit": true,
+      "reader_wav": true,
+      "history_verified": true
+    }
+  },
+  "simulations": {
+    "latency": {
+      "reference_frozen_before_run": true,
+      "headset": {
+        "raw_ms": {
+          "n": 30,
+          "p50": 723.0,
+          "p95": 943.67,
+          "maximum": 955.67
+        },
+        "audited_ms": {
+          "n": 30,
+          "p50": 723.0,
+          "p95": 943.67,
+          "maximum": 955.67
+        },
+        "adjusted_count": 0,
+        "setup_verified": true,
+        "original_passed": true,
+        "passed": true,
+        "attributed": 30,
+        "exact_text": 30,
+        "mean_phone_error": 0.0
+      },
+      "speaker": {
+        "raw_ms": {
+          "n": 30,
+          "p50": 733.33,
+          "p95": 954.33,
+          "maximum": 963.67
+        },
+        "audited_ms": {
+          "n": 30,
+          "p50": 733.33,
+          "p95": 954.33,
+          "maximum": 963.67
+        },
+        "adjusted_count": 0,
+        "setup_verified": true,
+        "original_passed": true,
+        "passed": true,
+        "attributed": 30,
+        "exact_text": 30,
+        "mean_phone_error": 0.0
+      }
+    },
+    "scenes": {
+      "headset": {
+        "counts": {
+          "interrupt": 20,
+          "feedback": 20,
+          "pause": 10,
+          "echo": 10
+        },
+        "setup_verified": true,
+        "evidence_ok": true,
+        "numeric_met": true,
+        "scenes_passed": true,
+        "misses": 0,
+        "false_stops": 2,
+        "premature": 0,
+        "echo_triggers": 0,
+        "genuine_overlap": 20,
+        "held_feedback": 20,
+        "resumed": 18,
+        "late_blocks": 0,
+        "stop_commands": 13,
+        "ws_cancel_acks": 20,
+        "released": 20,
+        "silence_ms": {
+          "n": 20,
+          "p50": 159.33,
+          "p95": 178.0,
+          "maximum": 178.0
+        },
+        "overlap_at_onset": {
+          "interrupt": 20,
+          "feedback": 20
+        },
+        "unwanted_follow_up": 0,
+        "replay": {
+          "saved": 87168,
+          "replayed": 87168,
+          "incomplete": 0,
+          "overflows": 0
+        },
+        "additional_checks": {
+          "met": false,
+          "observed_stops": 13
+        },
+        "echo_tap": {
+          "observed": 10,
+          "nonzero_verified": 10,
+          "full_window": 10
+        }
+      },
+      "speaker": {
+        "counts": {
+          "interrupt": 20,
+          "feedback": 20,
+          "pause": 10,
+          "echo": 10
+        },
+        "setup_verified": true,
+        "evidence_ok": true,
+        "numeric_met": true,
+        "scenes_passed": true,
+        "misses": 0,
+        "false_stops": 2,
+        "premature": 0,
+        "echo_triggers": 0,
+        "genuine_overlap": 20,
+        "held_feedback": 20,
+        "resumed": 18,
+        "late_blocks": 0,
+        "stop_commands": 13,
+        "ws_cancel_acks": 19,
+        "released": 20,
+        "silence_ms": {
+          "n": 20,
+          "p50": 186.67,
+          "p95": 206.67,
+          "maximum": 207.33
+        },
+        "overlap_at_onset": {
+          "interrupt": 20,
+          "feedback": 20
+        },
+        "unwanted_follow_up": 0,
+        "replay": {
+          "saved": 88576,
+          "replayed": 88576,
+          "incomplete": 0,
+          "overflows": 0
+        },
+        "additional_checks": {
+          "met": false,
+          "observed_stops": 13
+        },
+        "echo_tap": {
+          "observed": 10,
+          "nonzero_verified": 10,
+          "full_window": 10
+        }
+      }
+    },
+    "endurance": {
+      "headset": {
+        "seconds": 911.733,
+        "turns": 164,
+        "answers_completed": 164,
+        "answers_ok": 164,
+        "manual_stops": 23,
+        "real_jobs": 8,
+        "manual_ok": true,
+        "strict": true,
+        "warmup_excluded": true,
+        "rtc_15min": true,
+        "chain_ok": true,
+        "rx": 45586,
+        "tx": 45587,
+        "lost": 0,
+        "browser_lost": 0,
+        "underruns": 0,
+        "simultaneous_ratio": 1.0,
+        "max_rx_gap_ms": 162.3,
+        "rss_min_mib": 1055.3,
+        "rss_max_mib": 1078.0,
+        "setup_verified": true,
+        "gap_coverage": true,
+        "no_second_gap": true,
+        "max_tx_gap_ms": 160.2,
+        "sender_stalls": 1
+      },
+      "speaker": {
+        "seconds": 913.85,
+        "turns": 155,
+        "answers_completed": 155,
+        "answers_ok": 155,
+        "manual_stops": 22,
+        "real_jobs": 8,
+        "manual_ok": true,
+        "strict": true,
+        "warmup_excluded": true,
+        "rtc_15min": true,
+        "chain_ok": true,
+        "rx": 45688,
+        "tx": 45692,
+        "lost": 0,
+        "browser_lost": 0,
+        "underruns": 0,
+        "simultaneous_ratio": 1.0,
+        "max_rx_gap_ms": 123.3,
+        "rss_min_mib": 1080.9,
+        "rss_max_mib": 1082.2,
+        "setup_verified": true,
+        "gap_coverage": true,
+        "no_second_gap": true,
+        "max_tx_gap_ms": 35.7,
+        "sender_stalls": 0
+      },
+      "idle": {
+        "ok": true,
+        "setup_verified": true,
+        "idle_elapsed_s": 181.51,
+        "wake_s": 6.144,
+        "warm_question_ms": 669
+      }
+    },
+    "recovery": {
+      "passed": true,
+      "permission_late": true,
+      "rejected_prompt": true,
+      "queued_messages": true,
+      "failed_answer": true,
+      "next_answer": true
+    }
+  },
+  "simulated_checks": {
+    "modes": {
+      "headset": {
+        "thresholds": {
+          "E02": true,
+          "F02_F03": true,
+          "F04": true
+        },
+        "additional": {
+          "all_long_session_events": true,
+          "all_scene_diagnostics": false
+        }
+      },
+      "speaker": {
+        "thresholds": {
+          "E02": true,
+          "F02_F03": true,
+          "F04": true
+        },
+        "additional": {
+          "all_long_session_events": true,
+          "all_scene_diagnostics": false
+        }
+      }
+    },
+    "simulated_thresholds_met": true,
+    "additional_checks_met": false,
+    "idle_ok": true,
+    "recovery_ok": true
+  }
+}

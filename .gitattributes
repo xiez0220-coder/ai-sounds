@@ -1,0 +1,5 @@
+# Keep validated source, browser assets and fixtures byte-stable on Windows.
+* text=auto eol=lf
+*.cmd text eol=crlf
+requirements-windows.txt text eol=crlf
+*.xlsx binary

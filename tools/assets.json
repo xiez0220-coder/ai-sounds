@@ -1,0 +1,71 @@
+[
+  {
+    "file": "downloads/breeze-tts-2-v0.1.7-windows-x64-vulkan.zip",
+    "url": "https://github.com/HoppouAI/Breeze-TTS-2.cpp/releases/download/v0.1.7/breeze-tts-2-v0.1.7-windows-x64-vulkan.zip",
+    "sha256": "63fb117e5c6b04e33ac513d6ca80c621d01bdbdebcf7a8486f872d181ae3c88f",
+    "size": 72930161,
+    "extract": "engines/breeze-0.1.7"
+  },
+  {
+    "file": "downloads/llama-b13865-bin-win-vulkan-x64.zip",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13865/llama-b13865-bin-win-vulkan-x64.zip",
+    "sha256": "de6308c8e95f087e4cd9189b1e26eb731738677f6e312f9fbd008eed10121305",
+    "size": 31264196,
+    "extract": "engines/llama-b13865"
+  },
+  {
+    "file": "models/silero_vad.onnx",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+    "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+    "size": 643854
+  },
+  {
+    "file": "downloads/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+    "size": 165783878,
+    "sha256": "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
+    "extract": "models"
+  },
+  {
+    "file": "downloads/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
+    "sha256": "5a2832047ea1f97dd0dc595b816c230c4bafad65cfc0341fa57517cadc50afd0",
+    "size": 132634597,
+    "extract": "models"
+  },
+  {
+    "file": "downloads/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+    "sha256": "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e",
+    "size": 163002883,
+    "extract": "models",
+    "diagnostic": true
+  },
+  {
+    "file": "downloads/livekit_1.14.1_windows_amd64.zip",
+    "url": "https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_windows_amd64.zip",
+    "sha256": "e97e314cde8907ed0a99aebca43f569f9e1ddb0a04e995c37bd04c4acf202734",
+    "size": 21302160,
+    "extract": "engines/livekit-1.14.1",
+    "diagnostic": true
+  },
+  {
+    "file": "models/breeze-tts-2-q6_k.gguf",
+    "url": "https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp/resolve/e4fae6493ffb8bbeacc402d1b36f18dfa18fc8d5/breeze-tts-2-q6_k.gguf",
+    "sha256": "0eb51de6cbccd54b1c408198797254ac46b3cbd55ca1174c630eaac6d01064d3",
+    "size": 3069969664
+  },
+  {
+    "file": "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "size": 1117320736
+  },
+  {
+    "file": "licenses/BreezeBlue.txt",
+    "url": "https://huggingface.co/BreezeBlue/Breeze-TTS-2/resolve/3e28c5151381a722f1d8661b4118c298caa77aa4/LICENSE",
+    "sha256": "f158b88cd51473925e1ce8c39f4c7c9e419304ad71371896c4ff18fa1351dca2",
+    "size": 18719,
+    "private": true
+  }
+]

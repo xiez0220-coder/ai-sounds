@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清禾 · AI Sounds</title>
+<link rel="icon" type="image/svg+xml" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="i-ear" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 15a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zM21 15a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8.5 11.8l2.4 2.5 4.7-5.1"/></symbol>
+<symbol id="i-task" viewBox="0 0 24 24"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/><rect x="9" y="2" width="6" height="6" rx="2"/><path d="m8 14 2.5 2.5L16 11"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="currentColor"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-call" viewBox="0 0 24 24"><path d="M3 14q9-8 18 0l-1 4-5-1v-3a11 11 0 0 0-6 0v3l-5 1z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
+<symbol id="i-comment" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2zM7 10h.3m4.5 0h.3m4.5 0h.3"/></symbol>
+</svg>
+<header>
+<div class="wrap top">
+<div class="brand"><img src="/mark.svg" alt="" width="38" height="38">AI Sounds</div>
+<nav aria-label="工作模式">
+<button id="tabTalk" aria-pressed="true"><svg><use href="#i-wave"/></svg>实时对话</button>
+<button id="tabRead" aria-pressed="false"><svg><use href="#i-book"/></svg>文字朗读</button>
+</nav>
+<div class="topright"><span id="health"><i></i><span>正在连接</span></span><button class="quiet square" aria-label="使用帮助" id="help"><svg><use href="#i-info"/></svg></button></div>
+</div>
+</header>
+<main class="wrap">
+<div class="buttons" id="savedReview" hidden>
+<span>设备复验记录仅保留在本页，刷新或关闭前请导出。</span>
+</div>
+<section id="auth" hidden>
+<h1>打开本机工作台</h1>
+<p>请使用项目中的启动入口重新打开此页，或输入 90 秒内有效的一次性连接码。</p>
+<form id="login"><input type="password" autocomplete="off" required aria-label="一次性连接码" placeholder="一次性连接码" id="code"><button class="primary">连接</button></form>
+</section>
+<div class="layout" id="workspace" hidden>
+<section class="stage" aria-label="语音控制">
+<div class="stageHead">
+<div class="voice"><span class="spark"></span>清禾<span class="divider"></span><small>普通话</small></div>
+<time id="duration">00:00</time>
+</div>
+<div class="landscape">
+<canvas id="wave" aria-hidden="true"></canvas>
+<div class="dial"><span class="tone" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></div>
+</div>
+<div class="stageControls">
+<h1 id="headline" aria-live="polite">准备好，随时开聊</h1>
+<p id="hint">开始后才会使用麦克风，讲话时可以随时打断。</p>
+<div id="deviceRow"><label for="mode"><svg><use href="#i-ear"/></svg></label>
+<select id="mode" aria-label="音频设备模式"><option value="headset">耳麦模式</option><option value="speaker">扬声器模式（试用）</option></select></div>
+<div class="buttons" id="talkActions">
+<button class="primary large" id="connect"><svg><use href="#i-mic"/></svg>开始对话</button>
+<button id="mute" class="soft" hidden aria-pressed="false"><svg><use href="#i-mic"/></svg><span>静音</span></button>
+<button id="interrupt" class="soft" hidden><svg><use href="#i-stop"/></svg>打断</button>
+<button id="hangup" class="end" hidden><svg><use href="#i-call"/></svg>结束</button>
+</div>
+<div id="readerControls" hidden><audio id="player" controls preload="none"></audio><p id="playerHint">合成后可在这里试听和下载。</p></div>
+</div>
+</section>
+<section class="sheet" id="conversation" aria-label="对话内容">
+<div class="panelHead"><h2>对话记录</h2><div class="buttons">
+<button class="quiet" id="reviewDevices" hidden><svg><use href="#i-ear"/></svg>设备复验</button>
+<button class="quiet" id="clear"><svg><use href="#i-trash"/></svg>清空</button></div></div>
+<div class="scroll" id="log" role="log" aria-live="polite" aria-relevant="additions">
+<div class="empty" id="empty"><div class="emptyIcon"><svg><use href="#i-comment"/></svg></div>
+<h3>从一句你好开始</h3><p>这里会显示你的话和清禾的回答。<br>关闭页面后，记录不会保存。</p></div>
+</div>
+<form id="typed" class="composer">
+<input id="prompt" type="text" autocomplete="off" maxlength="180" aria-label="输入消息" placeholder="连接后也可以打字提问" disabled>
+<button id="send" class="primary square" aria-label="发送" disabled><svg><use href="#i-send"/></svg></button>
+</form>
+</section>
+<section class="sheet" id="reader" hidden>
+<div class="panelHead"><h2>朗读文本</h2><button class="quiet" id="wipe"><svg><use href="#i-trash"/></svg>清空</button></div>
+<textarea id="reading" maxlength="500" placeholder="在这里输入或粘贴要朗读的内容…" aria-label="朗读文本"></textarea>
+<div class="count"><button class="quiet" id="example">填入示例</button><span><span id="used">0</span> / 500</span></div>
+<div class="buttons readerActions"><a class="soft" id="download" download="清禾朗读.wav" hidden><svg><use href="#i-download"/></svg>下载 WAV</a>
+<button class="primary" id="speak"><svg><use href="#i-play"/></svg>合成朗读</button>
+<button class="end" id="cancelRead" hidden><svg><use href="#i-stop"/></svg>取消合成</button></div>
+</section>
+<section class="jobs" id="jobs">
+<div class="taskIcon"><svg><use href="#i-task"/></svg></div><div class="taskText"><h2>后台任务</h2>
+<p id="jobHint" aria-live="polite">连接后可在对话中执行只读检查。</p></div>
+<div class="buttons"><button class="ghost" id="listJob" disabled>查看清单</button><button class="ghost" id="checkJob" disabled>校验模型</button>
+<button class="end" id="cancelJob" hidden>取消任务</button></div>
+<progress max="100" value="0" id="jobProgress" aria-label="后台任务进度" hidden></progress>
+</section>
+</div>
+<div id="alert" role="alert" hidden></div>
+<footer><span><svg><use href="#i-shield"/></svg>本机处理 · 不上传音频</span><span id="engine">Breeze TTS 2　/　24 kHz</span></footer>
+</main>
+<dialog id="about">
+<h2>使用清禾</h2><p>选择耳麦模式后点击「开始对话」，允许浏览器访问麦克风。等待本机模型就绪，再开始说话。</p>
+<p>对话中可随时插话，也可以点击「打断」。使用扬声器时，回声可能导致误停，建议优先戴耳麦。</p>
+<p>设备复验需先接通对话，再点击对话记录旁的「设备复验」。请在安静环境中使用舒适音量。</p>
+<p>切换到「文字朗读」会结束通话并释放麦克风。只在点击下载时保存朗读文件。后台检查只能读取本机模型或项目清单。</p>
+<p id="facts"></p><button class="primary" id="dismiss">知道了</button>
+</dialog>
+<dialog id="review" aria-labelledby="reviewTitle">
+<div class="testHead"><h2 id="reviewTitle">设备复验</h2><button class="quiet" id="closeReview">返回对话</button></div>
+<p id="linkState"></p>
+<div class="testFields">
+<label>测试内容<select id="testKind">
+<option value="latency">短问答 · 30 题</option>
+<option value="interrupt">插话打断 · 20 题</option>
+<option value="feedback">简短附和 · 20 题</option>
+<option value="pause">句中停顿 · 10 题</option>
+<option value="echo">仅听回声 · 10 题</option>
+</select></label>
+<label>题号<select id="testIndex"></select></label>
+</div>
+<section class="testCard">
+<div id="testProgress"></div><h3 id="testPhrase"></h3><p id="testGuide"></p>
+</section>
+<p id="testNote" role="status" aria-live="polite"></p>
+<div class="buttons testActions" id="testActions">
+<button class="primary" id="testStart">开始本题</button>
+<button class="primary" id="testPass" hidden>符合预期</button>
+<button class="end" id="testFail" hidden>未通过</button>
+<button class="soft" id="testReset" hidden>重测</button>
+<button class="quiet" id="testExport">导出记录</button>
+</div>
+<p class="testInfo">请确认系统选中了对应的实物设备。耳麦连续收发需满 15 分钟，可在答题时累计。计时止于浏览器音频输出，听感由你确认。只导出测试编号、计时和判断，不含录音与对话文字。刷新页面会清除记录。</p>
+</dialog>
+</body>
+</html>

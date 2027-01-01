@@ -1,0 +1,19 @@
+{
+  "smoke": "smoke-20261231-235719-2220",
+  "tune": "tune-20261231-235838-89f1",
+  "regression": "regression-20270101-000212-8cb3",
+  "dsh": "dsh-e2e-20270101-002726",
+  "gateway": "gateway-20270101-025800",
+  "dual": "dual-20270101-025958",
+  "stt": "stt-20270101-024836",
+  "stream": "stream-20270101-035931",
+  "jobs": "jobs-20270101-040029",
+  "devices": "devices-20270101-040059",
+  "ui": "ui-20270101-031430",
+  "launch": "launch-20270101-030507",
+  "latency": "latency-20270101-035354",
+  "scenes": "scenes-20270101-042253",
+  "endurance": "endurance-20270101-044242",
+  "recovery": "recovery-20270101-040002",
+  "queued-cancel": "queued-cancel-20270101-025742-da40ff"
+}
