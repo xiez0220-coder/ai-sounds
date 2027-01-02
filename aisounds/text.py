@@ -27,7 +27,7 @@ UNITS = {
 FENCE = re.compile(r"^\s*(\x60{3,}|~{3,})")
 
 
-def plain_text(value: str) -> str:
+def plain_text(value: str, *, limit: int = LIMIT) -> str:
     if not isinstance(value, str):
         raise TypeError("text_required")
     lines = []
@@ -54,7 +54,7 @@ def plain_text(value: str) -> str:
     out = "".join(c for c in out if unicodedata.category(c) not in ("Cf", "Cc", "Cs"))
     if not re.search(r"[^\W_]", out):
         return ""
-    if len(out) > LIMIT:
+    if len(out) > limit:
         raise ValueError("text_too_long")
     return out
 

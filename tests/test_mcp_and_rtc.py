@@ -1,7 +1,8 @@
-"""Unit tests for China mirrors and Windows local RTC address helpers."""
+"""Unit tests for Windows local RTC address helpers and stdio MCP server."""
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -9,7 +10,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from aisounds import rtc
+from aisounds import mcp_server, rtc
 from tools import provision
 
 
@@ -49,6 +50,66 @@ def test_local_and_host_addresses_include_loopback():
     for addr in local:
         assert not addr.startswith("198.18.")
         assert not addr.startswith("198.19.")
+
+
+def test_split_chunks_preserves_sentences_under_limit():
+    long_text = "第一句话说完。" * 80
+    chunks = mcp_server.split_chunks(long_text, limit=120)
+    assert len(chunks) > 1
+    assert all(len(c) <= 120 for c in chunks)
+    assert "".join(c.replace(" ", "") for c in chunks) == long_text
+
+
+def test_mcp_initialize_and_tools_list():
+    bridge = mcp_server.McpBridge()
+    init = asyncio.run(
+        mcp_server.dispatch(
+            bridge,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-03-26"},
+            },
+        )
+    )
+    assert init["result"]["protocolVersion"] == "2025-03-26"
+    assert init["result"]["serverInfo"]["name"] == "ai-sounds"
+
+    listed = asyncio.run(mcp_server.dispatch(bridge, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))
+    names = [t["name"] for t in listed["result"]["tools"]]
+    assert names == ["ai_sounds_speak", "ai_sounds_stop", "ai_sounds_status"]
+
+
+def test_mcp_tool_call_dispatch_and_error_handling():
+    bridge = mcp_server.McpBridge()
+    bridge.status = AsyncMock(return_value={"online": True})
+    res = asyncio.run(
+        mcp_server.dispatch(
+            bridge,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "ai_sounds_status", "arguments": {}},
+            },
+        )
+    )
+    assert res["result"]["isError"] is False
+    assert '"online": true' in res["result"]["content"][0]["text"]
+
+    unknown = asyncio.run(
+        mcp_server.dispatch(
+            bridge,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "nope", "arguments": {}},
+            },
+        )
+    )
+    assert unknown["error"]["code"] == -32602
 
 
 def test_adapter_policy_on_fixed_interfaces(monkeypatch):
