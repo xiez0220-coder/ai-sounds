@@ -114,25 +114,57 @@ def _diagnostic_server():
 
 
 def _loopback():
-    from aisounds.rtc import local_offer
+    from types import SimpleNamespace as NS
+
+    from aisounds import rtc
 
     need(HOST == "127.0.0.1", "listener_not_loopback")
-    # Exercise only the pure SDP sanitizer. No peer, socket or candidate gathering.
+    # Exercise SDP and ICE policy with in-memory transports, without opening sockets.
     sdp = (
         "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=sendrecv\r\na=rtpmap:111 opus/48000/2\r\n"
         "a=candidate:1 1 UDP 1 192.0.2.1 5000 typ host\r\na=remote-candidates:1 192.0.2.1 5000\r\n"
         "a=end-of-candidates\r\n"
     )
-    sanitized = local_offer(sdp)
+    sanitized = rtc.local_offer(sdp)
     need("candidate" not in sanitized and "opus/48000" in sanitized, "remote_candidates_retained")
+    allowed = [HOST, "192.168.1.2"]
+    conn = NS(
+        stun_server=None,
+        turn_server=None,
+        get_component_candidates=lambda **kw: kw["addresses"],
+        request_received=lambda *args: True,
+    )
+    ice = NS(iceGatherer=NS(_connection=conn))
+    tx = NS(receiver=NS(transport=NS(transport=ice)))
+    rtc.restrict_local(tx, allowed)
+    need(
+        conn.get_component_candidates(1, ["192.0.2.1"]) == allowed
+        and not conn.request_received(None, ("192.0.2.1", 9), None),
+        "local_component_policy",
+    )
+    need(
+        not rtc.local_answer(sdp, allowed) and rtc.local_answer(sdp.replace("192.0.2.1", HOST), allowed),
+        "local_candidate_filter",
+    )
+    pair = NS(
+        local_addr=(HOST, 9),
+        remote_addr=(allowed[1], 10),
+        local_candidate=NS(type="host"),
+        remote_candidate=NS(type="prflx"),
+    )
+    conn._nominated = {1: pair}
+    need(rtc.selected_pair(conn, allowed), "local_pair_rejected")
+    pair.remote_addr = ("192.168.1.3", 10)
+    need(not rtc.selected_pair(conn, allowed), "nonlocal_pair_accepted")
     checks = {
         "rtc": (
             "RTCConfiguration(iceServers=[])",
-            "addresses=[HOST]",
-            "restrict_local(tx[0])",
+            "restrict_local(tx[0], allowed)",
             "conn.stun_server or conn.turn_server",
             "sdp=local_offer(sdp)",
-            "s.split()[4] != HOST",
+            "local_answer(result, self.allowed)",
+            "self.pair = selected_pair(self.ice, self.allowed)",
+            "self.out.authorized = self.connected",
         ),
         "dialogue": ("BrowserPeer(self.receive)",),
         "server": ("listener.bind((HOST, port))",),
@@ -183,7 +215,7 @@ def _components():
         "turn_detector": "LiveKit local inference EOT",
         "cloud_interruption": False,
         "setup_network": "Provisioning can download pinned packages and assets",
-        "runtime_links": "Loopback HTTP, WebSocket and WebRTC",
+        "runtime_links": "Loopback gateway, on-host WebRTC",
         "livekit_server_diagnostic_only": _diagnostic_server(),
         "fallback": "local reading mode",
         "scope": "Current pins and source controls plus recorded loopback peer stats. No packet capture.",

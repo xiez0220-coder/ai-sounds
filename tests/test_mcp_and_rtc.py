@@ -1,11 +1,15 @@
-"""Unit tests for China mirror ordering, fallback, and isolated partial downloads."""
+"""Unit tests for China mirrors and Windows local RTC address helpers."""
 
 from __future__ import annotations
 
 import hashlib
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock
 
+import pytest
+
+from aisounds import rtc
 from tools import provision
 
 
@@ -34,6 +38,73 @@ def test_provision_mirror_url_ordering_and_fallback(monkeypatch, tmp_path):
     dest = tmp_path / "example.gguf"
     assert provision.fetch_with_fallback(entry, dest, "cn") == dest
     assert calls == ["https://mirror.example/file.gguf", "https://primary.example/file.gguf"]
+
+
+def test_local_and_host_addresses_include_loopback():
+    local = rtc.local_addresses()
+    host = rtc.host_addresses()
+    assert rtc.HOST in local
+    assert rtc.HOST in host
+    assert set(local).issubset(host)
+    for addr in local:
+        assert not addr.startswith("198.18.")
+        assert not addr.startswith("198.19.")
+
+
+def test_adapter_policy_on_fixed_interfaces(monkeypatch):
+    first = ["127.0.0.1", "192.168.1.2", "198.18.0.4", "198.19.255.254", "169.254.2.1", ("fe80::1", 0, 1)]
+    second = ["192.168.1.2", "10.1.2.3", "172.31.255.254", "172.32.0.1", "203.0.113.42", "0.0.0.0"]
+    adapters = [NS(ips=[NS(ip=addr) for addr in group]) for group in (first, second)]
+    monkeypatch.setattr(rtc.ifaddr, "get_adapters", lambda: adapters)
+    assert rtc.local_addresses() == [rtc.HOST, "192.168.1.2", "10.1.2.3", "172.31.255.254"]
+    assert {"fe80::1", "::1", "198.19.255.254", "169.254.2.1"} <= rtc.host_addresses()
+    assert "192.168.1.3" not in rtc.host_addresses()
+
+
+@pytest.mark.parametrize(
+    "remote,accept",
+    [
+        (rtc.HOST, True),
+        ("192.168.1.2", True),
+        ("192.168.1.3", False),
+        ("198.18.0.1", False),
+        ("198.19.0.1", False),
+        ("169.254.2.1", False),
+        ("::1", False),
+        (None, False),
+    ],
+)
+async def test_actual_nominated_pair_before_media(monkeypatch, remote, accept):
+    pc = NS(connectionState="connected", close=AsyncMock(), getStats=AsyncMock(return_value={}))
+    monkeypatch.setattr(rtc, "RTCPeerConnection", lambda config: pc)
+    peer = rtc.BrowserPeer(lambda *_: None)
+    peer.allowed = {rtc.HOST, "192.168.1.2"}
+    pair = NS(
+        local_addr=(rtc.HOST, 4000),
+        remote_addr=(remote, 4001),
+        local_candidate=NS(type="host"),
+        remote_candidate=NS(type="prflx"),
+    )
+    peer.ice = NS(_nominated={1: pair} if remote else {})
+    assert not peer.out.authorized.is_set()
+    await peer.connection_changed()
+    assert peer.connected.is_set() == accept
+    assert (await peer.stats())["local_only"] == accept
+    if accept:
+        pc.close.assert_not_awaited()
+    else:
+        assert peer.closed and peer.end.is_set() and peer.error == "nonlocal_pair"
+        pc.close.assert_awaited_once()
+    await peer.close()
+
+
+@pytest.mark.parametrize("field", ["stun_server", "turn_server"])
+def test_external_ice_rejected(field):
+    conn = NS(stun_server=None, turn_server=None, get_component_candidates=None)
+    setattr(conn, field, ("example.invalid", 3478))
+    ice = NS(iceGatherer=NS(_connection=conn))
+    with pytest.raises(RuntimeError, match="external ICE"):
+        rtc.restrict_local(NS(receiver=NS(transport=NS(transport=ice))))
 
 
 def test_bad_mirror_parts_not_reused(monkeypatch, tmp_path):

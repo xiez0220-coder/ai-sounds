@@ -81,6 +81,7 @@ function resetView() {
 function controls() {
   const connected = !!call, ready = !!call?.ready
   $('mode').disabled = connected
+  if ($('micDevice')) $('micDevice').disabled = connected
   show('connect', !connected)
   show('hangup', connected)
   for (const k of ['mute', 'interrupt']) show(k, ready)
@@ -360,6 +361,49 @@ async function handle(c, data) {
   emit(data)
 }
 
+async function refreshMics(activeId = '') {
+  const sel = $('micDevice')
+  if (!sel || !navigator.mediaDevices?.enumerateDevices) return
+  let saved = ''
+  try { saved = localStorage.getItem('ai-sounds-mic') || '' } catch {}
+  const target = activeId || sel.value || saved
+  let devices = []
+  try { devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput') } catch { return }
+  const first = sel.options[0] || new Option('默认麦克风', '')
+  sel.innerHTML = ''
+  sel.append(first)
+  let unnamed = 0
+  for (const d of devices) {
+    if (!d.deviceId || d.deviceId === 'default' || d.deviceId === 'communications') continue
+    const text = d.label || ('麦克风 ' + (++unnamed))
+    sel.append(new Option(text, d.deviceId))
+  }
+  if (target && [...sel.options].some(o => o.value === target)) sel.value = target
+}
+
+function startMicMeter(c, mic) {
+  if (!$('micFill')) return
+  const analyser = c.audio.createAnalyser()
+  analyser.fftSize = 256
+  analyser.smoothingTimeConstant = 0.45
+  c.micTap = c.audio.createMediaStreamSource(mic)
+  c.micTap.connect(analyser)
+  const buf = new Uint8Array(analyser.fftSize)
+  c.micTick = setInterval(() => {
+    if (call !== c || !$('micFill')) return
+    if (c.muted) { $('micFill').style.width = '0%'; return }
+    analyser.getByteTimeDomainData(buf)
+    let sum = 0
+    for (let i = 0; i < buf.length; i++) {
+      const v = (buf[i] - 128) / 128
+      sum += v * v
+    }
+    const rms = Math.sqrt(sum / buf.length)
+    const pct = Math.min(100, Math.round(Math.pow(Math.min(1, rms * 14), 0.72) * 100))
+    $('micFill').style.width = pct + '%'
+  }, 60)
+}
+
 async function connect() {
   if (call || phase !== 2) return
   warn()
@@ -372,12 +416,18 @@ async function connect() {
     await c.audio.audioWorklet.addModule('/meter.js')
     if ($('mode').value === 'speaker') await c.audio.audioWorklet.addModule('/echo.js')
     if (call !== c) return
+    const audioOpts = {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}
+    const chosenMic = $('micDevice')?.value
+    if (chosenMic) audioOpts.deviceId = {ideal: chosenMic}
     const mic = await navigator.mediaDevices.getUserMedia({
-      audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true},
+      audio: audioOpts,
       video: false
     })
     if (call !== c) { mic.getTracks().forEach(t => t.stop()); return }
     c.mic = mic
+    const usedId = mic.getAudioTracks()[0]?.getSettings?.().deviceId || ''
+    refreshMics(chosenMic || usedId)
+    startMicMeter(c, mic)
     status('正在准备清禾', '首次启动需要加载本机模型，请稍候。', true)
     const pc = c.pc = new RTCPeerConnection({iceServers: []})
     for (const track of mic.getAudioTracks()) track.onended = () => disconnectedMessage(c)
@@ -593,3 +643,8 @@ if (location.hash) history.replaceState(null, '', '/')
 discardAudio()
 count()
 login(invite)
+if ($('micDevice')) {
+  $('micDevice').onchange = () => { try { localStorage.setItem('ai-sounds-mic', $('micDevice').value) } catch {} }
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshMics())
+  refreshMics()
+}

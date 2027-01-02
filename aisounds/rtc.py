@@ -5,11 +5,13 @@ aiortc/Opus over loopback with short cancellable PCM frames.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import time
 from contextlib import suppress
 from fractions import Fraction
 
 import av
+import ifaddr
 from aiortc import (
     MediaStreamTrack,
     RTCConfiguration,
@@ -70,6 +72,7 @@ class Playout(MediaStreamTrack):
         self.origin = None
         self.hold = False
         self.tap = None
+        self.authorized = None
 
     def begin(self):
         self.clear()
@@ -130,6 +133,8 @@ class Playout(MediaStreamTrack):
         return chunk.ljust(FRAME, b"\0")
 
     async def recv(self):
+        if self.authorized:
+            await self.authorized.wait()
         if self.readyState != "live":
             raise MediaStreamError
         if self.origin is None:
@@ -173,18 +178,86 @@ def local_offer(sdp):
     )
 
 
-def restrict_local(transceiver):
+_PRIVATE_NETS = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+def host_addresses():
+    """Return every IP address assigned to a local network adapter on this host."""
+    addrs = {HOST, "::1"}
+    for adapter in ifaddr.get_adapters():
+        for ip in adapter.ips:
+            if isinstance(ip.ip, str):
+                addrs.add(ip.ip)
+            elif isinstance(ip.ip, tuple) and ip.ip:
+                addrs.add(ip.ip[0])
+    return addrs
+
+
+def local_addresses():
+    """Return loopback plus this host's own private IPv4 addresses.
+
+    On Windows, Chromium/Edge with microphone permission binds WebRTC UDP
+    sockets to active interface IPs (e.g. 192.168.x.x) rather than 127.0.0.1,
+    and Windows rejects cross-interface UDP to 127.0.0.1 (WinError 10049).
+    Advertising this host's own private IPv4 alongside 127.0.0.1 keeps traffic
+    strictly on-host while allowing Windows browsers to complete ICE.
+    """
+    addrs = [HOST]
+    for adapter in ifaddr.get_adapters():
+        for ip in adapter.ips:
+            if not isinstance(ip.ip, str):
+                continue
+            try:
+                parsed = ipaddress.IPv4Address(ip.ip)
+            except ValueError:
+                continue
+            if any(parsed in net for net in _PRIVATE_NETS) and ip.ip not in addrs:
+                addrs.append(ip.ip)
+    return addrs
+
+
+def restrict_local(transceiver, addresses=None):
     """Apply a candidate filter on this one pinned aioice connection, not process-wide."""
     ice = transceiver.receiver.transport.transport
     conn = ice.iceGatherer._connection
     gather = conn.get_component_candidates
     if conn.stun_server or conn.turn_server:
         raise RuntimeError("external ICE is disabled")
+    allowed = list(addresses) if addresses is not None else [HOST]
 
-    async def local_candidates(component, addresses, timeout=5):
-        return await gather(component=component, addresses=[HOST], timeout=timeout)
+    receive = conn.request_received
 
+    def local_request(message, addr, protocol):
+        if addr[0] in allowed:
+            return receive(message, addr, protocol)
+
+    def local_candidates(component, addresses, timeout=5):
+        return gather(component=component, addresses=allowed, timeout=timeout)
+
+    conn.request_received = local_request
     conn.get_component_candidates = local_candidates
+    return conn
+
+
+def local_answer(sdp, allowed):
+    candidates = [s.split() for s in sdp.splitlines() if s.startswith("a=candidate:")]
+    return bool(candidates) and all(
+        len(c) >= 8 and c[4] in allowed and c[6:8] == ["typ", "host"] for c in candidates
+    )
+
+
+def selected_pair(conn, allowed):
+    # Pinned aioice uses component 1 for bundled RTP/RTCP and sendto uses remote_addr.
+    pair = getattr(conn, "_nominated", {}).get(1)
+    if (
+        not pair
+        or pair.local_addr[0] not in allowed
+        or pair.remote_addr[0] not in allowed
+        or pair.local_candidate.type != "host"
+        or pair.remote_candidate.type not in ("host", "prflx")
+    ):
+        return None
+    return pair.local_candidate.type, pair.remote_candidate.type
 
 
 class BrowserPeer:
@@ -192,10 +265,14 @@ class BrowserPeer:
         self.pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self.out = Playout()
         self.on_input = on_input
+        self.allowed = {HOST}
+        self.ice = None
+        self.pair = None
         self.task = None
         self.received = 0
         self.end = asyncio.Event()
         self.connected = asyncio.Event()
+        self.out.authorized = self.connected
         self.error = None
         self.started = None
         self.last_rx = None
@@ -203,9 +280,24 @@ class BrowserPeer:
         self.rx_while_tx = 0
         self.closed = False
 
+    async def connection_changed(self):
+        if self.pc.connectionState == "connected":
+            self.pair = selected_pair(self.ice, self.allowed)
+            if not self.pair:
+                self.error = "nonlocal_pair"
+                self.end.set()
+                await self.close()
+                return
+            self.started = now()
+            self.connected.set()
+        elif self.pc.connectionState in ("closed", "failed"):
+            self.connected.clear()
+            self.end.set()
+
     async def handle_input(self, track):
         converter = av.AudioResampler(format="s16", layout="mono", rate=16000, frame_size=320)
         try:
+            await self.connected.wait()
             while True:
                 f = await track.recv()
                 for frame in converter.resample(f):
@@ -236,34 +328,29 @@ class BrowserPeer:
                 return
             self.task = asyncio.create_task(self.handle_input(track))
 
-        @self.pc.on("connectionstatechange")
-        def state():
-            if self.pc.connectionState == "connected":
-                self.started = now()
-                self.connected.set()
-            if self.pc.connectionState in ("closed", "failed"):
-                self.end.set()
+        self.pc.on("connectionstatechange", self.connection_changed)
 
         await self.pc.setRemoteDescription(RTCSessionDescription(sdp=local_offer(sdp), type="offer"))
         self.pc.addTrack(self.out)
         tx = self.pc.getTransceivers()
         if len(tx) != 1:
             raise ValueError("one_audio_track_required")
-        restrict_local(tx[0])
+        allowed = local_addresses()
+        self.allowed = set(allowed)
+        self.ice = restrict_local(tx[0], allowed)
         tx[0].setCodecPreferences(
             [c for c in RTCRtpSender.getCapabilities("audio").codecs if c.mimeType.lower() == "audio/opus"]
         )
         await self.pc.setLocalDescription(await self.pc.createAnswer())
         result = self.pc.localDescription.sdp
-        candidates = [s for s in result.splitlines() if s.startswith("a=candidate:")]
-        if not candidates or any(s.split()[4] != HOST for s in candidates):
+        if not local_answer(result, self.allowed):
             raise RuntimeError("nonlocal_candidate")
         return result
 
     async def stats(self):
         report = await self.pc.getStats()
         incoming = next((s for s in report.values() if s.type == "inbound-rtp"), None)
-        remotes = self.pc.getTransceivers()[0].receiver.transport.transport.getRemoteCandidates()
+        pair = selected_pair(self.ice, self.allowed)
         stamp = now()
         return {
             "received_frames": self.received,
@@ -278,7 +365,9 @@ class BrowserPeer:
             "error": self.error,
             "inbound_packets": getattr(incoming, "packetsReceived", None),
             "lost": getattr(incoming, "packetsLost", None),
-            "local_only": bool(remotes and all(c.ip == HOST for c in remotes)),
+            "local_only": self.connected.is_set() and pair is not None,
+            "candidate_types": pair,
+            "connection_state": self.pc.connectionState,
         }
 
     async def close(self):
