@@ -158,3 +158,26 @@ def test_recompute_waveform_metrics_without_playback():
     row["signal"]["duration_s"] += 1
     with pytest.raises(audit.Gap, match="waveform_or_signal_mismatch"):
         audit._audio(Folder(), row, 1)
+
+
+def test_e01_current_source_and_recorded_pair(monkeypatch):
+    samples = [
+        {
+            "elapsed": n,
+            "server": {"local_only": True},
+            "browser": {"pair": "succeeded", "rtc": "connected", "codec": "audio/opus"},
+        }
+        for n in (1, 2)
+    ]
+    monkeypatch.setattr(
+        audit,
+        "load",
+        lambda p: samples if p.name == "progress.json" else {"final": samples[-1], "physical": False},
+    )
+    monkeypatch.setattr(audit, "_versions", dict)
+    monkeypatch.setattr(audit, "_diagnostic_server", lambda: None)
+    report = audit._components()
+    assert report["local_peer_samples"] == 2 and report["external_ice_servers"] is False
+    samples[0]["server"]["local_only"] = False
+    with pytest.raises(audit.Gap, match="rtc_path_not_confirmed"):
+        audit._loopback()

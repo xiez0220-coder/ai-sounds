@@ -65,8 +65,13 @@ box-shadow:0 0 0 11px #fff9,0 0 0 28px #ffffff36,0 16px 45px #2863301c;backdrop-
 h1{font-size:clamp(24px,2.3vw,32px);line-height:1.4;font-weight:640;letter-spacing:.01em;text-align:center}
 h2{font-size:17px;font-weight:630;letter-spacing:.02em}h3{font-size:17px;font-weight:600}
 #hint,#auth p,#playerHint{color:var(--hint);font-size:14px;margin-top:8px;line-height:1.8;text-align:center}
-#deviceRow{display:flex;align-items:center;gap:6px;font-size:13px;color:#456453;margin:13px 0 18px}
-#deviceRow select{border:none;background:transparent;max-width:180px}#deviceRow svg{height:16px;width:16px;vertical-align:middle}
+#deviceRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;font-size:13px;color:#456453;margin:12px 0 16px;max-width:100%}
+.deviceGroup{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+#deviceRow select{border:none;background:transparent;max-width:180px;text-overflow:ellipsis;overflow:hidden}#deviceRow svg{height:16px;width:16px;vertical-align:middle}
+#micMeter{display:flex;align-items:center;gap:8px;width:min(220px,86%);font-size:12px;color:var(--hint);margin:-4px 0 12px}
+.meterTrack{flex:1;height:6px;border-radius:99px;background:#dce6dc;overflow:hidden}
+#micFill{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#3d8c5d,#1f6c4c);transition:width 50ms linear}
+#micMeter[data-muted=true] #micFill{background:#b8c2ba}
 .buttons{gap:10px}
 .large{min-width:178px;height:52px;border-radius:28px;font-size:16px;box-shadow:0 6px 16px #1d63311c}
 #talkActions{min-height:52px;margin-top:auto}
@@ -128,6 +133,7 @@ dialog button{float:right}#facts{color:var(--green);font-size:13px}
  #review{padding:18px}.testActions{gap:8px}#review button{padding-inline:12px}
  .testFields{gap:8px}.testFields select{font-size:13px;padding:9px 4px}
  .panelHead .buttons{gap:2px}.panelHead .quiet{padding-inline:6px}
+ #deviceRow select{max-width:126px}
 }
 @media(max-width:820px){
  .layout,body[data-mode=read] .layout{grid-template-columns:1fr;grid-template-rows:440px 450px auto;gap:16px}

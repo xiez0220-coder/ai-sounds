@@ -59,8 +59,11 @@
 <div class="stageControls">
 <h1 id="headline" aria-live="polite">准备好，随时开聊</h1>
 <p id="hint">开始后才会使用麦克风，讲话时可以随时打断。</p>
-<div id="deviceRow"><label for="mode"><svg><use href="#i-ear"/></svg></label>
-<select id="mode" aria-label="音频设备模式"><option value="headset">耳麦模式</option><option value="speaker">扬声器模式（试用）</option></select></div>
+<div id="deviceRow"><span class="deviceGroup"><label for="mode"><svg><use href="#i-ear"/></svg></label>
+<select id="mode" aria-label="音频设备模式"><option value="headset">耳麦模式</option><option value="speaker">扬声器模式（试用）</option></select></span>
+<span class="deviceGroup"><label for="micDevice"><svg><use href="#i-mic"/></svg></label>
+<select id="micDevice" aria-label="麦克风设备"><option value="">默认麦克风</option></select></span></div>
+<div id="micMeter" hidden aria-label="麦克风音量"><span id="micLabel">收音</span><div class="meterTrack"><i id="micFill"></i></div></div>
 <div class="buttons" id="talkActions">
 <button class="primary large" id="connect"><svg><use href="#i-mic"/></svg>开始对话</button>
 <button id="mute" class="soft" hidden aria-pressed="false"><svg><use href="#i-mic"/></svg><span>静音</span></button>
