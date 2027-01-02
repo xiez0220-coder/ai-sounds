@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from aisounds import brain, broker, client, dialogue, gateway, security, upstream, voices
+from aisounds import brain, broker, client, dialogue, gateway, mcp_server, security, upstream, voices
 from aisounds.paths import VOICE, save_bytes, save_json
 from aisounds.rtc import Playout
 from aisounds.security import Problem
@@ -478,6 +478,31 @@ async def test_client_and_mcp_forward_voice_and_style(monkeypatch):
     )
     with pytest.raises(Problem, match="invalid_style"):
         await client.speak(None, "codex", "你好", style="bad")
+
+    # MCP tool schema & dispatch forwarding.
+    speak_tool = next(t for t in mcp_server.TOOLS if t["name"] == "ai_sounds_speak")
+    props = speak_tool["inputSchema"]["properties"]
+    assert "voice_id" in props and "style" in props
+    assert props["style"]["enum"] == list(voices.STYLES)
+
+    bridge = mcp_server.McpBridge()
+    bridge.speak = AsyncMock(return_value={"status": "played", "voice_id": "xiaoyu", "style": "gentle"})
+    res = await mcp_server.dispatch(
+        bridge,
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_sounds_speak",
+                "arguments": {"text": "你好", "voice_id": "xiaoyu", "style": "gentle", "play": False},
+            },
+        },
+    )
+    assert res["result"]["isError"] is False
+    bridge.speak.assert_awaited_once_with(
+        "你好", do_play=False, auto_start=True, voice_id="xiaoyu", style="gentle"
+    )
 
 
 @asynccontextmanager

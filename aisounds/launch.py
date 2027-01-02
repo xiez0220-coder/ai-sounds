@@ -23,7 +23,18 @@ from .server import state, stop_server
 
 
 def detached(phase, port):
-    args = [sys.executable, "-m", "aisounds.server", "serve", "--phase", str(phase), "--port", str(port)]
+    args = [
+        sys.executable,
+        "-B",
+        "-P",
+        "-m",
+        "aisounds.server",
+        "serve",
+        "--phase",
+        str(phase),
+        "--port",
+        str(port),
+    ]
     # This user-started desktop gateway is intentionally independent of the launcher.
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     allowed = {
@@ -52,6 +63,7 @@ def detached(phase, port):
     }
     env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
     env.update(
+        PYTHONPATH=str(REPO),
         PYTHONUTF8="1",
         NO_PROXY="*",
         PYTHONDONTWRITEBYTECODE="1",
@@ -72,12 +84,33 @@ def detached(phase, port):
         )
 
 
-async def ensure(phase, port):
+async def gateway_present(port):
+    """Never send a credential to an unverified listener."""
+    info = state(port)
+    if not info:
+        try:
+            async with asyncio.timeout(3):
+                _, writer = await asyncio.open_connection(HOST, port)
+        except ConnectionRefusedError:
+            return False
+        writer.close()
+        await writer.wait_closed()
+        info = state(port)
+        if not info:
+            raise RuntimeError("unverified_gateway")
+    await asyncio.to_thread(verify_port_owner, info["pid"], [port])
+    return True
+
+
+async def ensure(phase, port, *, reuse=False):
     verify_roots()
     if not 1024 <= port <= 65535 or phase not in (1, 2):
         raise ValueError("invalid launch options")
+    present = reuse and await gateway_present(port)
     info = state(port)
-    if info and info["phase"] != phase:
+    if present and not info:
+        raise RuntimeError("gateway_state_changed")
+    if info and not reuse and info["phase"] != phase:
         await asyncio.to_thread(stop_server, port)
         info = None
     proc = detached(phase, port) if not info else None
@@ -99,14 +132,23 @@ async def ensure(phase, port):
         # PIDs. A ready gateway may be a child of our Popen, even on success.
         if proc is not None and not info:
             await terminate(proc)
+    if reuse and info:
+        phase = info["phase"]
     if not info or info["phase"] != phase:
         raise RuntimeError("无法启动服务，请查看私有目录下的 logs/desktop.log。")
     await asyncio.to_thread(verify_port_owner, info["pid"], [port])
     url = f"http://{HOST}:{port}"
     async with aiohttp.ClientSession(trust_env=False, timeout=aiohttp.ClientTimeout(total=8)) as http:
         async with http.get(url + "/v1/health", headers=headers("studio"), allow_redirects=False) as r:
-            if r.status != 200 or (await r.json()).get("phase") != phase:
+            health = await r.json() if r.status == 200 else {}
+            if (
+                not isinstance(health, dict)
+                or health.get("phase") != phase
+                or (reuse and health.get("status") != "ok")
+            ):
                 raise RuntimeError("本机服务状态检查失败。")
+        if reuse:
+            return url, None, info
         async with http.post(url + "/v1/invite", headers=headers("studio"), allow_redirects=False) as r:
             if r.status != 200:
                 raise RuntimeError("本机连接码不可用。")
@@ -117,6 +159,9 @@ async def ensure(phase, port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", type=int, choices=[1, 2], default=2)
+    parser.add_argument(
+        "--reuse", action="store_true", help="Reuse either phase for speech, without issuing an invitation"
+    )
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
@@ -128,8 +173,10 @@ def main():
         stop_server(args.port)
         print("AI Sounds 已停止。")
         return 0
-    url, code, info = asyncio.run(ensure(args.phase, args.port))
-    if args.print_code:
+    url, code, info = asyncio.run(ensure(args.phase, args.port, reuse=args.reuse))
+    if args.reuse:
+        print(json.dumps({"ready": True, "phase": info["phase"], "url": url}))
+    elif args.print_code:
         print("本机地址", url)
         print("连接码仅限本人使用，90 秒内有效", code)
     elif args.no_browser:

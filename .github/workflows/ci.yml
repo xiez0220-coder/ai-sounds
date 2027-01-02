@@ -41,6 +41,8 @@ jobs:
       - name: Ruff format
         run: python -B -m ruff format --check .
 
+      - name: Windows PowerShell 5.1 MCP regression
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test_setup_mcp.ps1
 
       - name: Run Python unit tests
         run: python -B -m pytest -q -p no:cacheprovider
