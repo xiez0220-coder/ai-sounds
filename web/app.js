@@ -39,6 +39,24 @@ let defaultStyleId = 'natural'
 let selectedVoice = 'qinghe'
 let selectedStyle = 'natural'
 let healthInfo = null
+let llmInfo = null
+let llmConfig = null
+let llmSupported = true
+const llmErrors = {
+  session_in_use: '请先结束当前通话再切换模型。',
+  invalid_provider: '不支持的模型来源。',
+  invalid_base_url: '接口地址格式无效。仅本机回环接口允许 HTTP，其他地址请使用 HTTPS。',
+  invalid_system_prompt: '系统提示词最多 1200 个字符。',
+  environment_controlled: '此字段由网关环境变量控制。',
+  config_changed: '其他窗口已修改设置，请重新打开模型设置。',
+  invalid_model: '请填写有效的模型名称。',
+  invalid_api_key: 'API 密钥格式无效。',
+  invalid_max_tokens: '最大回复 Token 超出允许范围。',
+  invalid_temperature: '温度参数超出允许范围。',
+  invalid_timeout: '超时时间超出允许范围。',
+  route_denied: '当前服务版本暂不支持在线配置模型。',
+  timeout: '连接超时，请检查接口地址与网络状态。'
+}
 const storeGet = key => { try { return localStorage.getItem(key) || '' } catch { return '' } }
 const storeSet = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
 const currentVoiceObj = () => voiceCatalog.find(v => v.voice_id === selectedVoice) || voiceCatalog[0] || DEFAULT_VOICE
@@ -184,6 +202,68 @@ async function loadVoices() {
     count()
   }
 }
+async function loadLlmInfo() {
+  try {
+    const cfg = await (await request('llm')).json()
+    llmSupported = true
+    llmConfig = cfg
+    llmInfo = {
+      provider: cfg.provider,
+      model: cfg.active_model || cfg.model,
+      local: cfg.local !== undefined ? !!cfg.local : cfg.provider !== 'openai'
+    }
+    updateFacts()
+    updateEngine()
+  } catch (e) {
+    if (e.status === 404 || e.message === 'route_denied') llmSupported = false
+  }
+}
+const errors = {
+  voice_integrity_failed: '默认音色校验失败，请检查音色与许可文件后刷新。',
+  invalid_invite: '连接码已使用或过期，请重新打开工作台。',
+  unauthorized: '会话已失效，请重新打开工作台。',
+  answer_unavailable: '此轮回答没有完成，请重试，或切到文字朗读。',
+  warmup_failed: '模型预热失败，请检查本机运行目录，或先使用文字朗读。',
+  queue_full: '语音合成队列已满，请稍后重试。',
+  job_running: '这项检查正在运行。',
+  unknown_job: '本次对话中找不到该任务。',
+  job_denied: '仅支持查看项目清单和校验模型。',
+  bad_prompt: '请发送可朗读的文字，网址和代码块会被跳过。',
+  session_task_limit: '本次对话的后台检查已达上限，请重新连接。',
+  cancelled: '合成已取消。',
+  session_in_use: '另一个窗口正在通话，请先结束那边的对话。',
+  NotAllowedError: '浏览器没有麦克风权限。请允许本机访问，或切到文字朗读。',
+  NotFoundError: '没有找到麦克风，请检查设备连接。',
+  NotReadableError: '麦克风暂时不可用，请检查其他占用它的应用。'
+}
+const explain = e => errors[e.name] || errors[e.message] || '本机连接异常。请确认本机服务在运行后重试。'
+
+async function request(path, body, signal) {
+  const headers = {}
+  if (path !== 'exchange') headers.Authorization = 'Bearer ' + token
+  if (body) headers['Content-Type'] = 'application/json'
+  const r = await fetch('/v1/' + path, {
+    method: body ? 'POST' : 'GET', headers, signal, cache: 'no-store',
+    body: body ? JSON.stringify(body) : undefined, redirect: 'error'
+  })
+  if (!r.ok) {
+    const data = await r.json().catch(() => ({}))
+    if (r.status === 401 && path !== 'exchange') {
+      token = ''
+      sessionStorage.removeItem('local-access')
+      disconnect()
+      show('auth', true)
+      show('workspace', false)
+      health(false)
+    }
+    const err = new Error(data.error || 'failed')
+    err.status = r.status
+    err.detail = data.detail || data.message || ''
+    throw err
+  }
+  return r
+}
+
 function health(online) {
   $('health').dataset.online = online
   $('health').lastElementChild.textContent = online ? '本机在线' : '未连接'
@@ -266,6 +346,7 @@ async function login(code) {
     const h = await (await request('health')).json()
     phase = h.phase
     healthInfo = h
+    if (h.llm) llmInfo = h.llm
     updateFacts()
     updateEngine()
     $('tabTalk').disabled = phase !== 2
@@ -275,6 +356,7 @@ async function login(code) {
     health(true)
     mode(phase !== 2)
     loadVoices()
+    loadLlmInfo()
   } catch (e) {
     show('workspace', false)
     show('auth', true)
@@ -416,6 +498,7 @@ async function handle(c, data) {
       clearTimeout(c.timer)
       if (data.voice_id || data.style) syncVoiceSelection(data.voice_id, data.style)
       if (data.model !== undefined || data.local !== undefined) {
+        llmInfo = {...(llmInfo || {}), model: data.model || llmInfo?.model, local: data.local}
         updateFacts()
         updateEngine()
       }
@@ -451,7 +534,7 @@ async function handle(c, data) {
     case 'thinking':
       answer = null
       c.turn = data.turn_id
-      status('正在想', '本机正在生成回复。', true)
+      status('正在想', llmInfo?.local === false ? '正在通过接口生成回复。' : '本机正在生成回复。', true)
       break
     case 'delta':
       if (c.turn !== data.turn_id) break
@@ -710,7 +793,176 @@ async function previewVoice() {
   await synthesizeText(text, true)
 }
 
+function setLlmStatus(text = '', tone = 'ok') {
+  const el = $('llmStatus')
+  if (!el) return
+  el.textContent = text
+  el.dataset.tone = tone
+  show('llmStatus', !!text)
+}
 
+function updateLlmRemoteVisibility() {
+  const isRemote = $('llmProvider').value === 'openai'
+  show('llmRemoteFields', isRemote)
+}
+
+function applyLlmConfigToForm(cfg) {
+  const provider = cfg?.provider === 'openai' ? 'openai' : 'local'
+  $('llmProvider').value = provider
+  $('llmBaseUrl').value = cfg?.base_url || ''
+  $('llmModel').value = cfg?.model || ''
+  $('llmApiKey').value = ''
+  const managed = new Set(cfg?.managed_fields || [])
+  for (const [id, field] of Object.entries({llmProvider: 'provider', llmBaseUrl: 'base_url',
+    llmModel: 'model', llmApiKey: 'api_key', llmClearKey: 'api_key'})) {
+    $(id).disabled = managed.has(field)
+    $(id).title = managed.has(field) ? '由网关环境变量控制' : ''
+  }
+  for (const btn of document.querySelectorAll('.presetBtn')) {
+    btn.disabled = managed.has('base_url') || managed.has('model')
+  }
+  if (managed.size) setLlmStatus('部分字段由环境变量控制，已锁定。', 'info')
+  if ($('llmClearKey')) $('llmClearKey').checked = false
+  const hasKey = !!cfg?.has_api_key
+  show('llmClearKeyWrap', hasKey && !managed.has('api_key'))
+  $('llmApiKey').placeholder = managed.has('api_key')
+    ? (hasKey ? '密钥由网关管理' : '未配置密钥')
+    : hasKey
+      ? '已保存 (' + (cfg.api_key_hint || '****') + ')，留空保持不变'
+      : '留空表示无需密钥（如本机 Ollama）'
+  $('llmSystemPrompt').value = cfg?.system_prompt || ''
+  $('llmMaxTokens').value = cfg?.max_tokens ? String(cfg.max_tokens) : ''
+  updateLlmRemoteVisibility()
+}
+
+function buildLlmPayload() {
+  const provider = $('llmProvider').value === 'openai' ? 'openai' : 'local'
+  if (provider === 'local') return {provider: 'local'}
+  const base_url = $('llmBaseUrl').value.trim()
+  const model = $('llmModel').value.trim()
+  if (!base_url) { setLlmStatus('请先填写接口地址（Base URL）。', 'error'); $('llmBaseUrl').focus(); return null }
+  try {
+    const url = new URL(base_url)
+    if (!/^https?:\/\//i.test(base_url) ||
+        (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) throw new Error()
+  } catch {
+    setLlmStatus(llmErrors.invalid_base_url, 'error')
+    $('llmBaseUrl').focus()
+    return null
+  }
+  if (!model) { setLlmStatus('请先填写模型名称。', 'error'); $('llmModel').focus(); return null }
+  const payload = {provider: 'openai', base_url, model}
+  const clearKey = !!$('llmClearKey')?.checked
+  const typedKey = $('llmApiKey').value.trim()
+  if (clearKey) payload.api_key = ''
+  else if (typedKey) payload.api_key = typedKey
+  const sysPrompt = $('llmSystemPrompt').value.trim()
+  if ([...sysPrompt].length > 1200) { setLlmStatus(llmErrors.invalid_system_prompt, 'error'); return null }
+  if (sysPrompt || (llmConfig?.system_prompt && !sysPrompt)) payload.system_prompt = sysPrompt
+  const rawMax = $('llmMaxTokens').value.trim()
+  if (rawMax) {
+    const n = Number(rawMax)
+    if (!Number.isInteger(n) || n < 32 || n > 1024) {
+      setLlmStatus('最大回复 Token 需为 32 到 1024 之间的整数。', 'error')
+      $('llmMaxTokens').focus()
+      return null
+    }
+    payload.max_tokens = n
+  }
+  return payload
+}
+
+async function openLlmDialog() {
+  if (!token) { warn('请先连接本机工作台后再设置模型。'); return }
+  setLlmStatus()
+  show('llmPhaseNote', phase === 1)
+  $('llmTest').disabled = false
+  $('llmSave').disabled = false
+  if (llmConfig) applyLlmConfigToForm(llmConfig)
+  else applyLlmConfigToForm({provider: 'local'})
+  if (call) setLlmStatus('当前正在通话，保存切换模型前请先结束通话。', 'info')
+  $('llmDialog').showModal()
+  try {
+    const cfg = await (await request('llm')).json()
+    llmSupported = true
+    llmConfig = cfg
+    llmInfo = {
+      provider: cfg.provider,
+      model: cfg.active_model || cfg.model,
+      local: cfg.local !== undefined ? !!cfg.local : cfg.provider !== 'openai'
+    }
+    updateFacts()
+    updateEngine()
+    applyLlmConfigToForm(cfg)
+    if (call) setLlmStatus('当前正在通话，保存切换模型前请先结束通话。', 'info')
+  } catch (e) {
+    if (e.status === 404 || e.message === 'route_denied') {
+      llmSupported = false
+      $('llmTest').disabled = true
+      $('llmSave').disabled = true
+      setLlmStatus('当前服务版本暂不支持在线配置模型，请更新到最新版本后使用。', 'info')
+    } else {
+      setLlmStatus(llmErrors[e.message] || explain(e), 'error')
+    }
+  }
+}
+
+async function testLlmConfig() {
+  if (!llmSupported) return
+  const payload = buildLlmPayload()
+  if (!payload) return
+  $('llmTest').disabled = true
+  $('llmSave').disabled = true
+  setLlmStatus('正在测试连接，请稍候…', 'info')
+  try {
+    const res = await (await request('llm/test', payload)).json()
+    if (res.ok) {
+      const ms = Number.isFinite(res.latency_ms) ? '（' + Math.round(res.latency_ms) + ' ms）' : ''
+      setLlmStatus('连接成功 · ' + (res.model || payload.model || '本地模型') + ms, 'ok')
+    } else {
+      setLlmStatus('连接失败：' + (llmErrors[res.error] || res.error || '请检查地址、模型名和密钥。'), 'error')
+    }
+  } catch (e) {
+    setLlmStatus('连接失败：' + (llmErrors[e.message] || e.detail || explain(e)), 'error')
+  } finally {
+    $('llmTest').disabled = !llmSupported
+    $('llmSave').disabled = !llmSupported
+  }
+}
+
+async function saveLlmConfig() {
+  if (!llmSupported) return
+  const payload = buildLlmPayload()
+  if (!payload) return
+  $('llmTest').disabled = true
+  $('llmSave').disabled = true
+  setLlmStatus('正在保存配置…', 'info')
+  try {
+    let cfg = await (await request('llm', {...payload, version: llmConfig?.version})).json()
+    if (!cfg || !cfg.provider) {
+      cfg = await (await request('llm')).json().catch(() => ({...(llmConfig || {}), provider: payload.provider, base_url: payload.base_url || '', model: payload.model || ''}))
+    }
+    llmConfig = cfg
+    llmInfo = {
+      provider: cfg.provider || payload.provider,
+      model: cfg.active_model || cfg.model || payload.model,
+      local: cfg.local !== undefined ? !!cfg.local : (cfg.provider || payload.provider) !== 'openai'
+    }
+    applyLlmConfigToForm(cfg)
+    updateFacts()
+    updateEngine()
+    setLlmStatus('模型配置已保存，下一次对话起生效。', 'ok')
+  } catch (e) {
+    if (e.message === 'session_in_use') {
+      setLlmStatus('请先结束当前通话再切换模型。', 'error')
+    } else {
+      setLlmStatus('保存失败：' + (llmErrors[e.message] || e.detail || explain(e)), 'error')
+    }
+  } finally {
+    $('llmTest').disabled = !llmSupported
+    $('llmSave').disabled = !llmSupported
+  }
+}
 
 // Decorative contours follow speech energy. Nothing is sampled from the microphone here.
 const canvas = $('wave'), ctx = canvas.getContext('2d')
@@ -792,7 +1044,35 @@ on('tabTalk', () => mode(false))
 on('tabRead', () => mode(true))
 on('help', () => $('about').showModal())
 on('dismiss', () => $('about').close())
-
+on('llmSettings', openLlmDialog)
+on('closeLlm', () => $('llmDialog').close())
+on('llmTest', testLlmConfig)
+on('llmSave', saveLlmConfig)
+function endpointEdited() {
+  $('llmApiKey').value = ''
+  $('llmClearKey').checked = false
+  $('llmApiKey').disabled = false
+  let same = false
+  try { same = new URL($('llmBaseUrl').value).origin === new URL(llmConfig?.base_url).origin } catch {}
+  const keep = same && llmConfig?.has_api_key
+  show('llmClearKeyWrap', !!keep)
+  $('llmApiKey').placeholder = keep ? '留空沿用同一服务的密钥' : '如需密钥，请重新填写'
+  setLlmStatus(same ? '同一服务可沿用已保存的密钥。' : '服务地址已变更，旧密钥不会发送。请按需重新填写。', 'info')
+}
+$('llmBaseUrl').oninput = endpointEdited
+$('llmProvider').onchange = () => { updateLlmRemoteVisibility(); setLlmStatus() }
+$('llmClearKey').onchange = () => {
+  const clear = $('llmClearKey').checked
+  $('llmApiKey').disabled = clear
+  if (clear) $('llmApiKey').value = ''
+}
+for (const btn of document.querySelectorAll('.presetBtn')) {
+  btn.addEventListener('click', () => {
+    $('llmBaseUrl').value = btn.dataset.url || ''
+    $('llmModel').value = btn.dataset.model || ''
+    endpointEdited()
+  })
+}
 $('voiceSelect').onchange = () => {
   selectedVoice = $('voiceSelect').value || defaultVoiceId
   storeSet('ai-sounds-voice', selectedVoice)

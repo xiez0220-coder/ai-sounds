@@ -60,6 +60,10 @@ def detached(phase, port):
         "OS",
         "AI_SOUNDS_RUNTIME",
         "AI_SOUNDS_PRIVATE",
+        "AI_SOUNDS_LLM_PROVIDER",
+        "AI_SOUNDS_LLM_BASE_URL",
+        "AI_SOUNDS_LLM_MODEL",
+        "AI_SOUNDS_LLM_API_KEY",
     }
     env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
     env.update(

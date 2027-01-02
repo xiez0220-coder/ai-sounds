@@ -26,6 +26,7 @@
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
 <symbol id="i-comment" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2zM7 10h.3m4.5 0h.3m4.5 0h.3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h9m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
 <symbol id="i-voice" viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0"/></symbol>
 <symbol id="i-tune" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2 2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-speed" viewBox="0 0 24 24"><path d="M12 13l4-4M4.6 18a9 9 0 1 1 14.8 0"/><circle cx="12" cy="13" r="1.5"/></symbol>
@@ -37,7 +38,7 @@
 <button id="tabTalk" aria-pressed="true"><svg><use href="#i-wave"/></svg>实时对话</button>
 <button id="tabRead" aria-pressed="false"><svg><use href="#i-book"/></svg>文字朗读</button>
 </nav>
-<div class="topright"><span id="health"><i></i><span>正在连接</span></span><button type="button" class="quiet square" aria-label="使用帮助" id="help"><svg><use href="#i-info"/></svg></button></div>
+<div class="topright"><span id="health"><i></i><span>正在连接</span></span><button type="button" class="quiet" id="llmSettings" aria-label="模型设置" title="模型设置"><svg><use href="#i-sliders"/></svg><span class="btnLabel">模型设置</span></button><button type="button" class="quiet square" aria-label="使用帮助" id="help"><svg><use href="#i-info"/></svg></button></div>
 </div>
 </header>
 <main class="wrap">
@@ -153,6 +154,45 @@
 <button class="quiet" id="testExport">导出记录</button>
 </div>
 <p class="testInfo">请确认系统选中了对应的实物设备。耳麦连续收发需满 15 分钟，可在答题时累计。计时止于浏览器音频输出，听感由你确认。只导出测试编号、计时和判断，不含录音与对话文字。刷新页面会清除记录。</p>
+</dialog>
+<dialog id="llmDialog" aria-labelledby="llmTitle">
+<div class="llmHead"><h2 id="llmTitle">模型设置</h2><span id="llmBadge" class="llmBadge">本地离线</span></div>
+<p class="llmLead" id="llmPhaseNote" hidden>当前运行一期文字朗读服务，模型设置将在二期实时对话中生效。</p>
+<div class="llmForm">
+<label class="llmField" for="llmProvider"><span>对话模型来源</span>
+<select id="llmProvider" aria-label="对话模型来源">
+<option value="local">本地离线 · Qwen2.5 1.5B</option>
+<option value="openai">OpenAI 兼容接口 · DeepSeek / Ollama / OpenAI</option>
+</select></label>
+<div id="llmRemoteFields" hidden>
+<div class="presetRow" aria-label="常用接口预设">
+<span class="presetLabel">快捷预设</span>
+<button type="button" class="soft compact presetBtn" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+<button type="button" class="soft compact presetBtn" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b">Ollama 本地</button>
+<button type="button" class="soft compact presetBtn" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+</div>
+<label class="llmField" for="llmBaseUrl"><span>接口地址（Base URL）</span>
+<input id="llmBaseUrl" type="url" autocomplete="off" placeholder="https://api.deepseek.com/v1"></label>
+<div class="llmGrid">
+<label class="llmField" for="llmModel"><span>模型名称</span>
+<input id="llmModel" type="text" autocomplete="off" placeholder="deepseek-chat"></label>
+<label class="llmField" for="llmMaxTokens"><span>最大回复 Token</span>
+<input id="llmMaxTokens" type="number" min="32" max="1024" step="1" placeholder="256"></label>
+</div>
+<label class="llmField" for="llmApiKey"><span>API 密钥</span>
+<input id="llmApiKey" type="password" autocomplete="new-password" placeholder="留空表示无需密钥（如本机 Ollama）"></label>
+<label class="inlineCheck" id="llmClearKeyWrap" hidden><input type="checkbox" id="llmClearKey"> 清除已保存的密钥</label>
+<label class="llmField" for="llmSystemPrompt"><span>系统提示词（可选）</span>
+<textarea id="llmSystemPrompt" rows="3" maxlength="1200" placeholder="留空使用默认语音对话提示词"></textarea></label>
+<p class="llmNote">接口会收到系统提示词、当前输入和最近六条对话。非回环地址须用 HTTPS。语音识别与合成始终在本机完成。</p>
+</div>
+</div>
+<div id="llmStatus" role="status" aria-live="polite" hidden></div>
+<div class="buttons llmActions">
+<button type="button" class="soft" id="llmTest">测试连接</button>
+<button type="button" class="primary" id="llmSave">保存</button>
+<button type="button" class="quiet" id="closeLlm">关闭</button>
+</div>
 </dialog>
 </body>
 </html>

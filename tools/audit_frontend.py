@@ -207,7 +207,12 @@ def _loopback():
 
 
 def _components():
+    from aisounds import llm
+
+    cfg = llm.load_config()
+    external = cfg.provider != "local" and not llm.is_local_url(cfg.base_url)
     return {
+        "dialogue_model": "external" if external else "local",
         "versions": _versions(),
         "transport": "aiortc Opus",
         "local_peer_samples": _loopback(),

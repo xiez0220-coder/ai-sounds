@@ -17,11 +17,13 @@
 ## 开始一次对话
 
 1. 使用本机 Chrome 或 Edge。浏览器访问的是 `127.0.0.1`。地址中的一次性连接码 90 秒内有效，交换后从地址栏清除。不要把连接地址、连接码或私有目录发给别人。
-2. 建议先戴耳麦。在 Windows「设置 → 系统 → 声音」中选好实际输入和输出设备，再检查浏览器的麦克风选择与权限。扬声器模式使用浏览器回声消除和本地参考信号检测，仍需在你的房间、音量和设备上验证。设备模式不会替你切换 Windows 音频设备。
+2. 建议先戴耳麦。开始对话前可直接在工作台的「耳麦模式」右侧下拉框选择实际硬件麦克风（避免误选 VoiceMeeter 等虚拟通道），接通后页面下方会显示实时「收音」音量条。扬声器模式使用浏览器回声消除和本地参考信号检测，仍需在你的房间、音量和设备上验证。设备模式不会替你切换 Windows 音频设备。
 3. 等模型就绪后问「三加五等于几」。页面会先显示临时识别，再更新最终文本。首次加载、空闲唤醒与热态的速度不同。小型本地语言模型可能答错，请自行核对事实。
 4. 回答时可以插话。检测到重叠人声会先暂停播放。确认是「嗯」「好的」等简短附和后，先续播浏览器暂存的语音，再接上后续内容。确认要打断时丢弃暂存、清空服务端队列并取消仍在生成的回答。按「打断」也可以立即停止。页面上的文字可能比已播放部分更长。
 5. 「查看清单」只读项目任务表。「校验模型」读取两个主模型并核对 SHA-256。执行期间可以提问、打断和取消任务。晚到结果仅显示在对话记录中，不作为新一轮提示词，也不会自动朗读。
 6. 「清空」清除页面消息和当前会话中的模型上下文。通话没有永久保存按钮。文字朗读结果只有点击下载才会成为浏览器下载文件。命令行和验收工具会单独保存文件。
+7. **切换音色、风格与播放倍速**：工作台主舞台内置音色与风格下拉框（自然、温柔、明快、沉稳慢速、轻快愉悦、严肃克制）。在「实时对话」中切换风格会在下一轮回答即时生效；在「文字朗读」中还可以调整 `0.75×`–`1.5×` 播放倍速或点击「试听」快速试听当前音色与风格。如需扩展自定义私有音色，可将通过许可与 SHA-256 校验的 `<id>.breeze` 及 `licenses/<id>.json` 放入私有目录，单个音色最多 16 MiB。引擎运行中沿用已校验的挂载快照，目录变化以 `pending_restart` 标记。引擎空闲卸载后刷新，或重启服务。默认音色缺失或损坏时无法重新挂载，返回 `voice_integrity_failed`。流式接口的指令只能同档切换，收到 `style_requires_restart` 后请用新风格重新开流。
+8. **切换对话大模型（可选）**：二期默认离线运行本地 `Qwen2.5 1.5B`。如需更强对话能力，可在未通话时点击页面右上角「模型设置」，切换至 **OpenAI 兼容接口**（内置 DeepSeek、本地 Ollama、OpenAI 快捷预设），填写 Base URL、模型名与 API Key，先点「测试连接」再保存。远程接口须用 HTTPS，仅 `localhost`、`127.0.0.1` 和 `::1` 可用 HTTP。测试会发送测试文字和系统提示词，对话还会发送当前输入和最近六条消息。协议、主机或端口变化时需要重新填写密钥。手动保存的配置与密钥写入单用户权限保护的 `D:\AI-Sounds-Private\config\llm.json`，接口与日志不会输出明文密钥；TTS 合成始终在本机运行，无云端回退。
 
 ## 可选的三项匿名评分
 
@@ -50,19 +52,21 @@
 
 ## 从 PowerShell 操作
 
+直接朗读中文可使用 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\integrations\codex\speak.ps1 -Text "任务已完成"`。脚本会复用健康的一期或二期网关，只有离线时才启动一期。通过管道传递文字时，先在调用方设置下方的 `$OutputEncoding`。
+
 在项目根目录打开 PowerShell。以下均使用隔离的 Python。PowerShell 5.1 给外部进程传中文时要先设置 UTF-8，仅影响本窗口。
 
 ```powershell
 $Py = 'D:\AI-Sounds-Runtime\env\speech\Scripts\python.exe'
 $env:PYTHONUTF8 = '1'
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
-& $Py -m aisounds.launch --phase 1 --no-browser
+& $Py -m aisounds.launch --phase 1 --reuse --no-browser
 & $Py -m aisounds doctor --json
 & $Py -m aisounds voices --json
 '你好，我是清禾。' | & $Py -m aisounds speak --stdin --json
 ```
 
-`doctor` 返回引擎、版本、单声道 24 kHz、装载状态和等待数。`voices` 返回白名单中的合成音色 `qinghe`。`speak` 返回请求标识和私有目录中的 WAV 路径。最后一条默认只生成音频。需要真正出声时再加 `--play`。只读代码块和空白输入会跳过。明确取消可用以下两条命令，第二条在另一个 PowerShell 窗口中执行。使用新的标识可避免覆盖文件。
+`doctor` 返回引擎、版本、单声道 24 kHz、装载状态和等待数。`voices` 返回通过校验的多音色目录和风格，默认音色为 `qinghe`。`speak` 返回请求标识和私有目录中的 WAV 路径。最后一条默认只生成音频。需要真正出声时再加 `--play`。只读代码块和空白输入会跳过。明确取消可用以下两条命令，第二条在另一个 PowerShell 窗口中执行。使用新的标识可避免覆盖文件。
 
 ```powershell
 $rid = [guid]::NewGuid().ToString('N')
@@ -72,7 +76,9 @@ $rid
 & $Py -m aisounds cancel YOUR_REQUEST_ID --json
 ```
 
-Codex 当前会话可以直接调用这一命令。这里没有安装或修改全局 Codex 钩子。需要 DSH 时，使用独立的 0.4.0-rc.2 主机。桌面 DSH 的旧版本、现有账户和用户配置均保留。把选中的回复通过标准输入交给以下命令，即可通过真实的 host-local Provider 朗读。
+Codex 与 Antigravity 推荐直接运行一键接入脚本 `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup-mcp.ps1 -Target all`，自动注册内置 MCP 服务（`aisounds.mcp_server`，支持 `ai_sounds_speak` 的 `voice_id` / `style` 参数）并写入全局 `AGENTS.md` 默认朗读规则；命令行 `speak` 同样支持 `--style gentle` 等参数；桌面版 DSH 0.4.x 可用 `integrations\dsh\toggle-desktop-dsh.ps1 -Enable` 一键接入。完整步骤见[多 Agent 接入与朗读规则](../integrations/mcp/AGENT_RULES.md)。
+
+Codex 当前会话也可以直接调用下面的底层命令行。这里没有安装或修改全局 Codex 钩子。需要 DSH 时，使用独立的 0.4.0-rc.2 主机。隔离版不修改桌面 DSH 的配置。单独启用桌面接入脚本会更改桌面 profile，并备份 `cordis.patch.yml`。把选中的回复通过标准输入交给以下命令，即可通过真实的 host-local Provider 朗读。
 
 ```powershell
 & $Py -m aisounds.dsh prepare
@@ -110,15 +116,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -Verif
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -AcceptModelTerms
 ```
 
+`-Mirror cn` 对资源清单中的镜像下载执行 SHA-256 校验，失败后从上游重试。PyPI 和 npm 不自动回退，失败时去掉镜像选项重试。
+
 加 `-SkipDsh` 可只安装本机网关及工作台，加 `-Diagnostics` 才安装早期对比组件。默认下载不包含其他量化档和候选引擎。环境变量 `AI_SOUNDS_RUNTIME`、`AI_SOUNDS_PRIVATE` 可分别指向两个独立本地目录。初次创建私有目录时只授权当前用户。已存在但权限不同的目录会停止安装，不会重置你的文件权限。PowerShell 的执行策略参数只适用于这一进程。
 
 本次合成声线仅用于个人本机非商业测试，无真人录音来源。不要公开参考音、预编码音色、私有日志或密钥。不要将服务代理到局域网或互联网。网关使用鉴权，但原生 Breeze 服务仅靠本机回环限制访问，不适用于多人共用的不可信主机。推理时无云端回退。前台文本、音频和模型内部诊断可能出现在当前进程内存或私有引擎日志中，私有目录应当按敏感资料管理。
 
 如果仅在一个 PowerShell 窗口里设置了自定义目录，请从同一窗口调用启动和停止脚本。资源管理器双击使用其自身环境，默认读取 D 盘的两个目录。DSH 隔离安装中途失败时，先退出该隔离实例，保留并重命名运行目录下 `engines\dsh-0.4\node_modules` 的残缺副本，再执行前述安装命令。无需修改桌面版 DSH 的配置。
 
+网关启动时读取 `AI_SOUNDS_LLM_PROVIDER`、`AI_SOUNDS_LLM_BASE_URL`、`AI_SOUNDS_LLM_MODEL`、`AI_SOUNDS_LLM_API_KEY`，优先于文件设置。环境密钥不会随表单保存。为防止密钥与目标错配，环境控制地址或密钥时两项都锁定。更改环境变量后重启网关。
+
 ## 故障定位
 
 - 无法打开页面时，按前文设置 `$Py` 后运行 `& $Py -m aisounds.server status`，检查默认端口 17860。若端口被其他应用占用，不要结束陌生进程。可在当前 PowerShell 窗口设置 `$env:AI_SOUNDS_PORT='17861'`，随后在同一窗口启动及停止服务。
 - 模型预热失败时，先切到一期，关闭不必要的高显存应用，用 `-VerifyOnly` 核验安装。诊断日志在私有目录的 `logs`。不要在反馈中附上密钥或整份原始日志。
 - 若识别持续为空，检查浏览器的麦克风权限、所选输入设备和静音按钮。若出现反馈或误停，先改用耳麦。网络断开后重新打开页面不会复用上一通话的后台任务。
-- 恢复到运行前状态时先停止服务。原有桌面 DSH 没有被改动。保留三个目录即可再次运行，不需要改回系统 PATH、音量或启动项。
+- 恢复到运行前状态时先停止服务。若启用过桌面版接入，运行 `integrations\dsh\toggle-desktop-dsh.ps1 -Disable` 后重启 DSH。保留三个目录即可再次运行，不需要改回系统 PATH、音量或启动项。

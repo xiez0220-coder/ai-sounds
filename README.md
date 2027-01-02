@@ -1,8 +1,14 @@
 # AI Sounds
 
-AI Sounds 在 Windows 上提供中文朗读和可打断的语音对话。浏览器、Codex 和隔离版 DeepSeek Harness（DSH）共用本机语音网关。语音识别、回答生成和合成都在本机运行，支持单独使用朗读功能。
+AI Sounds 在 Windows 上提供中文朗读和可打断的语音对话。浏览器、Codex 和隔离版 DeepSeek Harness（DSH）共用本机语音网关。语音识别与合成始终在本机运行，可单独朗读。回答默认由本机模型生成。显式启用远程模型后，系统提示词、当前输入和最近六条消息会发送至所配置的接口。
 
-[使用手册](docs/10-run.md) · [贡献指南](CONTRIBUTING.md) · [工程验收](docs/14-overnight.md) · [任务清单](TODO.md) · [进度表](docs/AI-Sounds-Tasks.xlsx) · [复现命令](docs/13-reproduce.md)
+[使用手册](docs/10-run.md) · [多 Agent 接入与朗读规则](integrations/mcp/AGENT_RULES.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [工程验收](docs/14-overnight.md) · [任务清单](TODO.md) · [复现命令](docs/13-reproduce.md)
+
+## 界面预览
+
+| 实时语音对话 | 文字朗读与风格/倍速试听 |
+| --- | --- |
+| ![AI Sounds 实时语音对话工作台](docs/assets/studio-talk.png) | ![AI Sounds 文字朗读工作台](docs/assets/studio-read.png) |
 
 ## 第一次安装
 
@@ -19,7 +25,12 @@ Set-Location .\ai-sounds
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -AcceptModelTerms
 ```
 
-- 安装成功会显示 `AI Sounds is ready`。国内网络下载较慢时可追加 `-Mirror cn`（通过清华 PyPI、npmmirror 与魔搭镜像加速；其中清单模型与许可文件严格校验官方 SHA-256 并在镜像失败时自动回退上游，Python/npm 包管理器不自动回退）。无需 DSH 时可追加 `-SkipDsh`。已有环境只做离线检查时，将 `-AcceptModelTerms` 换成 `-VerifyOnly`。
+- 安装成功会显示 `AI Sounds is ready`。国内网络下载较慢时可追加 `-Mirror cn`（通过清华 PyPI、npmmirror 与魔搭镜像加速，清单中的模型资源校验 SHA-256，镜像失败时回退上游。PyPI 与 npm 镜像失败时请去掉该选项重试）。无需 DSH 时可追加 `-SkipDsh`。已有环境只做离线检查时，将 `-AcceptModelTerms` 换成 `-VerifyOnly`。
+- 如需让 **Antigravity** 或 **Codex** 自动接入本机语音朗读 MCP 与默认朗读规则，安装完成后执行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup-mcp.ps1 -Target all
+```
 - 默认把引擎、模型和依赖放在 `D:\AI-Sounds-Runtime`，把音色、凭据、日志和验收原件放在 `D:\AI-Sounds-Private`。这两处均未上传。新克隆的仓库不包含原机试听样本。
 - 没有 D 盘时，在安装前用 `AI_SOUNDS_RUNTIME` 和 `AI_SOUNDS_PRIVATE` 指定两个独立的本地目录，均须位于仓库外。若只在当前 PowerShell 会话中设置变量，请在同一窗口运行启动和停止脚本。
 
@@ -49,11 +60,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -Accep
 
 ## 技术与目录
 
-- `aisounds/` 实现本机网关、音频调度、文本处理和对话。朗读使用 Breeze-TTS-2.cpp v0.1.7（Vulkan、Q6_K、cfg 1），输出 24 kHz 单声道音频，由网关负责空闲卸载。
-- `web/` 提供浏览器工作台，通过 WebRTC 和 Opus 传输音频。识别使用 CPU 上的 Zipformer 和 SenseVoice，话轮检测使用 LiveKit v1-mini，问答使用本地 Qwen2.5 1.5B。
-- `integrations/dsh/` 包含隔离版 DSH 0.4.0-rc.2 适配器和依赖锁文件。既有桌面版 DSH 保持原样。Codex 与 DSH 的调用示例见[命令索引](docs/13-reproduce.md)。
+- `aisounds/` 实现本机网关、音频调度、文本处理、多音色/风格管理（`voices.py`）、可配置 LLM 后端（`llm.py`）和实时对话。朗读使用 Breeze-TTS-2.cpp v0.1.7（Vulkan、Q6_K），支持 6 种受控朗读风格与多 `.breeze` 私有音色校验挂载，输出 24 kHz 单声道音频，由网关负责空闲卸载。
+- `web/` 提供浏览器工作台，通过 WebRTC 和 Opus 传输音频，支持硬件麦克风选择、实时收音条、音色/风格切换、朗读倍速、音色试听以及顶部「模型设置」弹窗（默认本地 Qwen2.5 1.5B，可按需切换 DeepSeek / Ollama / OpenAI 等兼容接口）。识别使用 CPU 上的 Zipformer 和 SenseVoice，话轮检测使用 LiveKit v1-mini。
+- `integrations/mcp/`、`integrations/codex/`、`integrations/dsh/` 包含 Antigravity/Codex 共用的本地 stdio MCP 服务（使用可信仓库 `PYTHONPATH` 和 `python -B -P -m aisounds.mcp_server`）、一键接入脚本 [tools/setup-mcp.ps1](tools/setup-mcp.ps1)、全局朗读规则指南（[AGENT_RULES.md](integrations/mcp/AGENT_RULES.md)）、隔离版 DSH 0.4.0-rc.2 与桌面版 DSH 0.4.x 一键接入脚本。仓库根目录已内置 [AGENTS.md](AGENTS.md)。Codex 与 DSH 的底层调用示例见[命令索引](docs/13-reproduce.md)。
 - `tools/`、`tests/` 和 `templates/` 包含安装、验证工具、自动测试、[30 句固定语料](templates/eval-corpus-30.md)与[双工场景](templates/duplex-cases.json)。
-- `docs/` 和 `research/` 保存现行手册、验收记录与脱敏结果；早期设计方案与原验收标准已归档至 [docs/archive/](docs/archive/README.md)（含[初期方案](docs/archive/00-original-plan.md)与[原验收标准](docs/archive/09-development-plan.md)）。
+- `docs/` 和 `research/` 保存现行手册、验收记录与脱敏结果；早期设计方案与原验收标准已归档至 [docs/archive/](docs/archive/README.md)（含[初期方案](docs/archive/00-original-plan.md)与[原验收标准](docs/archive/09-development-plan.md)）。相对上游原版的完整改进记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 运行自动测试
 
