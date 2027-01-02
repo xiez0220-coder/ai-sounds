@@ -11,48 +11,179 @@ let token = sessionStorage.getItem('local-access') || ''
 let phase = 0, call = null, textRequest = null, audioUrl = '', live = false, energy = 0
 let draft = null, answer = null, currentJob = null
 const finishedJobs = new Set()
-const errors = {
-  invalid_invite: '连接码已使用或过期，请重新打开工作台。',
-  unauthorized: '会话已失效，请重新打开工作台。',
-  answer_unavailable: '此轮回答没有完成，请重试，或切到文字朗读。',
-  warmup_failed: '模型预热失败，请检查本机运行目录，或先使用文字朗读。',
-  queue_full: '语音合成队列已满，请稍后重试。',
-  job_running: '这项检查正在运行。',
-  unknown_job: '本次对话中找不到该任务。',
-  job_denied: '仅支持查看项目清单和校验模型。',
-  bad_prompt: '请发送可朗读的文字，网址和代码块会被跳过。',
-  session_task_limit: '本次对话的后台检查已达上限，请重新连接。',
-  cancelled: '合成已取消。',
-  session_in_use: '另一个窗口正在通话，请先结束那边的对话。',
-  NotAllowedError: '浏览器没有麦克风权限。请允许本机访问，或切到文字朗读。',
-  NotFoundError: '没有找到麦克风，请检查设备连接。',
-  NotReadableError: '麦克风暂时不可用，请检查其他占用它的应用。'
+const DEFAULT_STYLES = [
+  {id: 'natural', label: '自然'},
+  {id: 'gentle', label: '温柔'},
+  {id: 'brisk', label: '明快'},
+  {id: 'calm', label: '沉稳慢速'},
+  {id: 'cheerful', label: '轻快愉悦'},
+  {id: 'serious', label: '严肃克制'}
+]
+const STYLE_LABELS = Object.fromEntries(DEFAULT_STYLES.map(s => [s.id, s.label]))
+const LANG_LABELS = {'zh-CN': '普通话', 'zh-TW': '国语', 'en-US': '英语', 'en': '英语', 'ja-JP': '日语'}
+const DEFAULT_VOICE = {
+  voice_id: 'qinghe',
+  name: '清禾',
+  language: 'zh-CN',
+  styles: DEFAULT_STYLES.map(s => s.id),
+  synthetic: true,
+  scope: 'personal-local',
+  description: '',
+  sample_text: ''
 }
-const explain = e => errors[e.name] || errors[e.message] || '本机连接异常。请确认本机服务在运行后重试。'
-
-async function request(path, body, signal) {
-  const headers = {}
-  if (path !== 'exchange') headers.Authorization = 'Bearer ' + token
-  if (body) headers['Content-Type'] = 'application/json'
-  const r = await fetch('/v1/' + path, {
-    method: body ? 'POST' : 'GET', headers, signal, cache: 'no-store',
-    body: body ? JSON.stringify(body) : undefined, redirect: 'error'
-  })
-  if (!r.ok) {
-    const data = await r.json().catch(() => ({}))
-    if (r.status === 401 && path !== 'exchange') {
-      token = ''
-      sessionStorage.removeItem('local-access')
-      disconnect()
-      show('auth', true)
-      show('workspace', false)
-      health(false)
-    }
-    throw new Error(data.error || 'failed')
+const ALLOWED_RATES = ['0.75', '1', '1.15', '1.25', '1.5']
+let voiceCatalog = [DEFAULT_VOICE]
+let styleCatalog = DEFAULT_STYLES
+let defaultVoiceId = 'qinghe'
+let defaultStyleId = 'natural'
+let selectedVoice = 'qinghe'
+let selectedStyle = 'natural'
+let healthInfo = null
+const storeGet = key => { try { return localStorage.getItem(key) || '' } catch { return '' } }
+const storeSet = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
+const currentVoiceObj = () => voiceCatalog.find(v => v.voice_id === selectedVoice) || voiceCatalog[0] || DEFAULT_VOICE
+const voiceDisplayName = () => {
+  const v = currentVoiceObj()
+  return v?.voice_id === 'qinghe' ? '清禾' : (v?.name || '清禾')
+}
+const currentStyleLabel = () => {
+  const found = styleCatalog.find(s => s.id === selectedStyle)
+  return found?.label || STYLE_LABELS[selectedStyle] || selectedStyle || '自然'
+}
+const voiceLangLabel = v => LANG_LABELS[v?.language] || v?.language || '普通话'
+function updateVoiceBadge() {
+  const v = currentVoiceObj()
+  const name = voiceDisplayName()
+  label('voiceName', name)
+  label('voiceMeta', selectedStyle === defaultStyleId ? voiceLangLabel(v) : currentStyleLabel())
+  if ($('download')) $('download').download = name + '朗读.wav'
+  if (document.body.dataset.mode === 'read' && !textRequest && !audioUrl) {
+    status('文字朗读', name === '清禾' && selectedStyle === defaultStyleId
+      ? '输入文本，生成清禾的普通话语音。'
+      : '输入文本，生成' + name + '（' + currentStyleLabel() + '）语音。')
   }
-  return r
 }
-
+function applyRate() {
+  const rate = Number($('rateSelect')?.value) || 1
+  $('player').defaultPlaybackRate = rate
+  $('player').playbackRate = rate
+}
+function initRate() {
+  const sel = $('rateSelect')
+  if (!sel) return
+  let saved = storeGet('ai-sounds-rate')
+  if (saved === '1.0') saved = '1'
+  if (ALLOWED_RATES.includes(saved)) sel.value = saved
+  applyRate()
+}
+function renderStyleOptions(preferred) {
+  const sel = $('styleSelect')
+  if (!sel) return
+  const v = currentVoiceObj()
+  const allowed = Array.isArray(v?.styles) && v.styles.length ? v.styles : styleCatalog.map(s => s.id)
+  const items = allowed.map(sid => {
+    const meta = styleCatalog.find(s => s.id === sid)
+    return {id: sid, label: meta?.label || STYLE_LABELS[sid] || sid}
+  })
+  sel.replaceChildren()
+  for (const s of items) sel.append(new Option(s.label, s.id))
+  const next = items.some(s => s.id === preferred) ? preferred
+    : items.some(s => s.id === defaultStyleId) ? defaultStyleId
+      : (items[0]?.id || 'natural')
+  selectedStyle = next
+  sel.value = next
+}
+function renderVoiceOptions(preferredVoice, preferredStyle) {
+  const sel = $('voiceSelect')
+  if (!sel) return
+  sel.replaceChildren()
+  for (const v of voiceCatalog) {
+    const opt = new Option(v.name || v.voice_id, v.voice_id)
+    if (v.description) opt.title = v.description
+    sel.append(opt)
+  }
+  const nextVoice = voiceCatalog.some(v => v.voice_id === preferredVoice) ? preferredVoice
+    : voiceCatalog.some(v => v.voice_id === defaultVoiceId) ? defaultVoiceId
+      : (voiceCatalog[0]?.voice_id || 'qinghe')
+  selectedVoice = nextVoice
+  sel.value = nextVoice
+  renderStyleOptions(preferredStyle)
+  updateVoiceBadge()
+}
+function syncVoiceSelection(vid, sty) {
+  let changed = false
+  if (vid && voiceCatalog.some(v => v.voice_id === vid) && vid !== selectedVoice) {
+    selectedVoice = vid
+    if ($('voiceSelect')) $('voiceSelect').value = vid
+    renderStyleOptions(sty || selectedStyle)
+    changed = true
+  }
+  if (sty && $('styleSelect') && [...$('styleSelect').options].some(o => o.value === sty) && sty !== selectedStyle) {
+    selectedStyle = sty
+    $('styleSelect').value = sty
+    changed = true
+  }
+  if (changed) {
+    storeSet('ai-sounds-voice', selectedVoice)
+    storeSet('ai-sounds-style', selectedStyle)
+    updateVoiceBadge()
+  }
+}
+function llmSummaryText(info) {
+  if (!info) return ''
+  const isLocal = info.local !== undefined ? !!info.local : info.provider !== 'openai'
+  const modelName = info.active_model || info.model || (isLocal ? 'Qwen2.5 1.5B' : 'OpenAI 接口')
+  return (isLocal ? '本地 ' : '接口 ') + modelName
+}
+function updateFacts() {
+  if (!healthInfo) return
+  const parts = ['本机版本 ' + healthInfo.version, healthInfo.model]
+  const llmText = llmSummaryText(llmInfo)
+  if (llmText) parts.push('对话模型 ' + llmText)
+  parts.push('空闲 ' + healthInfo.idle_seconds + ' 秒后卸载语音引擎')
+  label('facts', parts.join(' · '))
+}
+function updateEngine() {
+  const llmText = llmSummaryText(llmInfo)
+  label('engine', llmText ? 'Breeze TTS 2 · ' + llmText : 'Breeze TTS 2　/　24 kHz')
+  if ($('llmBadge')) label('llmBadge', llmText || '本地离线')
+}
+async function loadVoices() {
+  try {
+    const data = await (await request('voices')).json()
+    const list = data.voices
+    if (!Array.isArray(list) || !list.length) throw new Error('voice_integrity_failed')
+    if (data.pending_restart) warn('音色文件已更新，重启语音引擎并刷新后生效。')
+    voiceCatalog = list.map(v => ({
+      ...DEFAULT_VOICE,
+      ...v,
+      name: v.voice_id === 'qinghe' ? '清禾' : (v.name || v.voice_id)
+    }))
+    if (Array.isArray(data.styles) && data.styles.length) {
+      styleCatalog = data.styles.map(s => typeof s === 'string'
+        ? {id: s, label: STYLE_LABELS[s] || s}
+        : {id: s.id, label: s.label || STYLE_LABELS[s.id] || s.id, cfg_scale: s.cfg_scale})
+    } else {
+      const ids = Array.isArray(voiceCatalog[0]?.styles) && voiceCatalog[0].styles.length
+        ? voiceCatalog[0].styles : DEFAULT_STYLES.map(s => s.id)
+      styleCatalog = ids.map(sid => ({id: sid, label: STYLE_LABELS[sid] || sid}))
+    }
+    defaultVoiceId = data.default_voice || voiceCatalog[0].voice_id || 'qinghe'
+    defaultStyleId = data.default_style || styleCatalog[0]?.id || 'natural'
+    const savedVoice = storeGet('ai-sounds-voice') || selectedVoice || defaultVoiceId
+    const savedStyle = storeGet('ai-sounds-style') || selectedStyle || defaultStyleId
+    renderVoiceOptions(savedVoice, savedStyle)
+  } catch (error) {
+    voiceCatalog = []
+    $('voiceSelect').replaceChildren()
+    $('styleSelect').replaceChildren()
+    label('voiceName', '音色不可用')
+    warn(explain(error))
+  } finally {
+    controls()
+    count()
+  }
+}
 function health(online) {
   $('health').dataset.online = online
   $('health').lastElementChild.textContent = online ? '本机在线' : '未连接'
@@ -79,9 +210,17 @@ function resetView() {
 }
 
 function controls() {
-  const connected = !!call, ready = !!call?.ready
+  const connected = !!call, ready = !!call?.ready, busyRead = !!textRequest
   $('mode').disabled = connected
   if ($('micDevice')) $('micDevice').disabled = connected
+  const locked = busyRead || (connected && !ready) || !voiceCatalog.length
+  $('connect').disabled = !voiceCatalog.length
+  if ($('voiceSelect')) $('voiceSelect').disabled = locked
+  if ($('styleSelect')) $('styleSelect').disabled = locked
+  if ($('previewVoice')) $('previewVoice').disabled = locked
+  show('micMeter', connected)
+  if ($('micMeter')) $('micMeter').dataset.muted = String(!!call?.muted)
+  if (!connected && $('micFill')) $('micFill').style.width = '0%'
   show('connect', !connected)
   show('hangup', connected)
   for (const k of ['mute', 'interrupt']) show(k, ready)
@@ -104,9 +243,14 @@ function mode(read) {
   document.body.dataset.mode = read ? 'read' : 'talk'
   $('tabTalk').setAttribute('aria-pressed', String(!read))
   $('tabRead').setAttribute('aria-pressed', String(read))
-  for (const key of ['reader', 'readerControls']) show(key, read)
+  for (const key of ['reader', 'readerControls', 'rateGroup', 'previewVoice']) show(key, read)
   for (const key of ['conversation','jobs','talkActions','deviceRow','duration']) show(key, !read)
-  if (read) status('文字朗读', '输入文本，生成清禾的普通话语音。')
+  if (read) {
+    const name = voiceDisplayName()
+    status('文字朗读', name === '清禾' && selectedStyle === defaultStyleId
+      ? '输入文本，生成清禾的普通话语音。'
+      : '输入文本，生成' + name + '（' + currentStyleLabel() + '）语音。')
+  }
   else if (!call) resetView()
   controls()
 }
@@ -121,13 +265,16 @@ async function login(code) {
     if (!token) throw new Error('missing')
     const h = await (await request('health')).json()
     phase = h.phase
-    label('facts', '本机版本 ' + h.version + ' · ' + h.model + ' · 空闲 ' + h.idle_seconds + ' 秒后卸载语音引擎')
+    healthInfo = h
+    updateFacts()
+    updateEngine()
     $('tabTalk').disabled = phase !== 2
     $('tabTalk').title = phase === 2 ? '' : '当前运行一期朗读服务'
     show('auth', false)
     show('workspace', true)
     health(true)
     mode(phase !== 2)
+    loadVoices()
   } catch (e) {
     show('workspace', false)
     show('auth', true)
@@ -212,6 +359,7 @@ function disconnect() {
   c.audio?.close().catch(() => {})
   clearInterval(c.ping)
   clearInterval(c.clock)
+  clearInterval(c.micTick)
   clearTimeout(c.timer)
   clearTimeout(c.reconnect)
   currentJob = null
@@ -261,11 +409,16 @@ async function handle(c, data) {
   switch (data.type) {
     case 'hello':
       c.hello = true
-      send('offer', {sdp: c.pc.localDescription.sdp, mode: $('mode').value})
+      send('offer', {sdp: c.pc.localDescription.sdp, mode: $('mode').value, voice_id: selectedVoice, style: selectedStyle})
       break
     case 'ready':
       c.ready = true
       clearTimeout(c.timer)
+      if (data.voice_id || data.style) syncVoiceSelection(data.voice_id, data.style)
+      if (data.model !== undefined || data.local !== undefined) {
+        updateFacts()
+        updateEngine()
+      }
       c.start = performance.now()
       c.clock = setInterval(() => {
         const s = Math.floor((performance.now() - c.start) / 1000)
@@ -274,6 +427,9 @@ async function handle(c, data) {
       label('jobHint', '只读检查不会打断对话。')
       controls()
       listening()
+      break
+    case 'voice':
+      syncVoiceSelection(data.voice_id, data.style)
       break
     case 'activity':
       status('正在听你说', '稍作停顿后自动发送。', true)
@@ -299,7 +455,7 @@ async function handle(c, data) {
       break
     case 'delta':
       if (c.turn !== data.turn_id) break
-      if (!answer) answer = line('清禾', '')
+      if (!answer) answer = line(voiceDisplayName(), '')
       answer.textContent += data.text
       scroll()
       break
@@ -307,7 +463,7 @@ async function handle(c, data) {
       if (c.turn !== data.turn_id) break
       if (c.held) break
       c.meter?.port.postMessage('play')
-      status('清禾在说话', '你可以随时插话，或点击打断。', true)
+      status(voiceDisplayName() + '在说话', '你可以随时插话，或点击打断。', true)
       break
     case 'hold':
       c.held = true
@@ -317,14 +473,14 @@ async function handle(c, data) {
       c.held = false
       clearDraft()
       c.meter?.port.postMessage('resume')
-      status('清禾在说话', '你可以随时插话，或点击打断。', true)
+      status(voiceDisplayName() + '在说话', '你可以随时插话，或点击打断。', true)
       break
     case 'interrupted':
       c.held = false
       c.meter?.port.postMessage('mute')
       if (answer) {
         answer.parentElement.classList.add('interrupted')
-        answer.previousElementSibling.textContent = '清禾 · 已打断'
+        answer.previousElementSibling.textContent = voiceDisplayName() + ' · 已打断'
       }
       answer = null
       c.turn = null
@@ -342,12 +498,13 @@ async function handle(c, data) {
       jobEvent(data)
       break
     case 'error':
-      if (data.error === 'warmup_failed' || !c.ready) disconnect()
+      if (data.error === 'warmup_failed' ||
+          (!c.ready && !['not_ready', 'invalid_style', 'voice_denied'].includes(data.error))) disconnect()
       else if (data.error === 'answer_unavailable' && data.turn_id === c.turn) {
         c.meter?.port.postMessage('mute')
         if (answer) {
           answer.parentElement.classList.add('interrupted')
-          answer.previousElementSibling.textContent = '清禾 · 回答未完成'
+          answer.previousElementSibling.textContent = voiceDisplayName() + ' · 回答未完成'
         }
         c.held = false
         c.turn = null
@@ -428,7 +585,7 @@ async function connect() {
     const usedId = mic.getAudioTracks()[0]?.getSettings?.().deviceId || ''
     refreshMics(chosenMic || usedId)
     startMicMeter(c, mic)
-    status('正在准备清禾', '首次启动需要加载本机模型，请稍候。', true)
+    status('正在准备' + voiceDisplayName(), '首次启动需要加载本机模型，请稍候。', true)
     const pc = c.pc = new RTCPeerConnection({iceServers: []})
     for (const track of mic.getAudioTracks()) track.onended = () => disconnectedMessage(c)
     let uplink = mic
@@ -476,6 +633,8 @@ function stopReading() {
   request('cancel', {request_id: req.ident}).catch(() => {})
   show('speak', true)
   show('cancelRead', false)
+  controls()
+  count()
   status('已取消合成', '修改内容后可以重新合成。')
 }
 
@@ -491,26 +650,35 @@ function discardAudio() {
   show('playerHint', true)
 }
 
-async function readText() {
-  const text = $('reading').value.trim()
-  if (!text || textRequest) { $('reading').focus(); return }
+async function synthesizeText(text, isPreview = false) {
+  if (!text || textRequest) return
   warn()
   discardAudio()
   show('speak', false)
   show('cancelRead', true)
   const req = textRequest = {ident: id(), controller: new AbortController()}
-  status('正在合成', '长段落需要更多时间，可以随时取消。', true)
+  controls()
+  status(isPreview ? '正在生成试听' : '正在合成',
+    isPreview ? '即将播放' + voiceDisplayName() + '（' + currentStyleLabel() + '）示例。' : '长段落需要更多时间，可以随时取消。', true)
   try {
-    const r = await request('speak', {text, request_id: req.ident, format: 'wav'}, req.controller.signal)
+    const r = await request('speak', {
+      text,
+      request_id: req.ident,
+      voice_id: selectedVoice,
+      style: selectedStyle,
+      format: 'wav'
+    }, req.controller.signal)
     if (r.status === 204) throw new Error('empty')
     const blob = await r.blob()
     if (req !== textRequest) return
     audioUrl = URL.createObjectURL(blob)
+    $('download').download = voiceDisplayName() + '朗读.wav'
     $('download').href = $('player').src = audioUrl
+    applyRate()
     show('playerHint', false)
     show('download', true)
     show('player', true)
-    status('朗读已就绪', '可以重新试听，或下载 WAV 文件。')
+    status(isPreview ? '试听已就绪' : '朗读已就绪', '可以重新试听，或下载 WAV 文件。')
     await $('player').play().catch(() => {})
   } catch (e) {
     if (req !== textRequest) return
@@ -521,9 +689,28 @@ async function readText() {
       textRequest = null
       show('speak', true)
       show('cancelRead', false)
+      controls()
+      count()
     }
   }
 }
+
+async function readText() {
+  const text = $('reading').value.trim()
+  if (!text || textRequest) { $('reading').focus(); return }
+  await synthesizeText(text, false)
+}
+
+async function previewVoice() {
+  if (textRequest) return
+  const v = currentVoiceObj()
+  const name = voiceDisplayName()
+  const text = (v?.sample_text && v.sample_text.trim()) ||
+    ('你好，我是' + name + '，现在用' + currentStyleLabel() + '风格为你朗读。')
+  await synthesizeText(text, true)
+}
+
+
 
 // Decorative contours follow speech energy. Nothing is sampled from the microphone here.
 const canvas = $('wave'), ctx = canvas.getContext('2d')
@@ -582,6 +769,11 @@ $('typed').onsubmit = e => {
   $('prompt').focus()
 }
 on('connect', connect)
+if ($('micDevice')) {
+  $('micDevice').onchange = () => { try { localStorage.setItem('ai-sounds-mic', $('micDevice').value) } catch {} }
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshMics())
+  refreshMics()
+}
 on('hangup', disconnect)
 on('interrupt', () => { if (call?.ready) send('stop') })
 on('mute', () => {
@@ -600,6 +792,26 @@ on('tabTalk', () => mode(false))
 on('tabRead', () => mode(true))
 on('help', () => $('about').showModal())
 on('dismiss', () => $('about').close())
+
+$('voiceSelect').onchange = () => {
+  selectedVoice = $('voiceSelect').value || defaultVoiceId
+  storeSet('ai-sounds-voice', selectedVoice)
+  renderStyleOptions(selectedStyle)
+  storeSet('ai-sounds-style', selectedStyle)
+  updateVoiceBadge()
+  if (call?.ready && call.ws?.readyState === WebSocket.OPEN) send('voice', {voice_id: selectedVoice, style: selectedStyle})
+}
+$('styleSelect').onchange = () => {
+  selectedStyle = $('styleSelect').value || defaultStyleId
+  storeSet('ai-sounds-style', selectedStyle)
+  updateVoiceBadge()
+  if (call?.ready && call.ws?.readyState === WebSocket.OPEN) send('voice', {voice_id: selectedVoice, style: selectedStyle})
+}
+$('rateSelect').onchange = () => {
+  storeSet('ai-sounds-rate', $('rateSelect').value)
+  applyRate()
+}
+on('previewVoice', previewVoice)
 const refreshReview = installReview({request, send, getCall: () => call, isBusy: () => !!currentJob})
 on('clear', () => {
   warn()
@@ -608,10 +820,12 @@ on('clear', () => {
   show('empty', true)
   if (call?.ready) send('clear')
 })
-const count = () => { label('used', $('reading').value.length); $('speak').disabled = !$('reading').value.trim() }
+const count = () => { label('used', $('reading').value.length); $('speak').disabled = !voiceCatalog.length || !$('reading').value.trim() }
 $('reading').oninput = count
 on('example', () => {
-  $('reading').value = '你好，我是清禾。今天想听我读点什么？'
+  const v = currentVoiceObj()
+  const name = voiceDisplayName()
+  $('reading').value = (v?.sample_text && v.sample_text.trim()) || ('你好，我是' + name + '。今天想听我读点什么？')
   count()
   $('reading').focus()
 })
@@ -626,7 +840,8 @@ on('wipe', () => {
 })
 on('speak', readText)
 on('cancelRead', stopReading)
-$('player').onplay = () => status('正在朗读', '可以暂停试听，或下载 WAV 文件。', true)
+$('player').onloadedmetadata = applyRate
+$('player').onplay = () => { applyRate(); status('正在朗读', '可以暂停试听，或下载 WAV 文件。', true) }
 $('player').onpause = () => {
   if (document.body.dataset.mode === 'read' && !textRequest && audioUrl)
     status('朗读已就绪', '可以重新试听，或下载 WAV 文件。')
@@ -640,11 +855,8 @@ window.addEventListener('hashchange', () => {
 })
 const invite = location.hash.slice(1)
 if (location.hash) history.replaceState(null, '', '/')
+initRate()
+renderVoiceOptions(storeGet('ai-sounds-voice') || defaultVoiceId, storeGet('ai-sounds-style') || defaultStyleId)
 discardAudio()
 count()
 login(invite)
-if ($('micDevice')) {
-  $('micDevice').onchange = () => { try { localStorage.setItem('ai-sounds-mic', $('micDevice').value) } catch {} }
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshMics())
-  refreshMics()
-}

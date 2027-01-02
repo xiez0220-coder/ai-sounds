@@ -21,6 +21,7 @@ from .paths import CONFIG, OUTPUT, RATE, URL, VOICE, private_file, verify_roots
 from .security import Problem, check_id, key_for
 from .sound import pcm_from_wav
 from .text import plain_text
+from .voices import DEFAULT_STYLE, STYLES, style_spec
 
 
 class ClientFailure(Exception):
@@ -57,6 +58,29 @@ async def call(http, client, method, prefix, data=None, *, url=URL):
                 raise ClientFailure("bad_wave") from None
             return raw, pcm
         return await r.json()
+
+
+async def speak(
+    http,
+    client,
+    text,
+    *,
+    voice_id=VOICE,
+    style=DEFAULT_STYLE,
+    request_id=None,
+    fmt="wav",
+    url=URL,
+):
+    ident = check_id(request_id or secrets.token_hex(16))
+    spec = style_spec(style)
+    data = {
+        "request_id": ident,
+        "text": text,
+        "voice_id": voice_id,
+        "format": fmt,
+        "style": spec.id,
+    }
+    return await call(http, client, "POST", "speak", data, url=url)
 
 
 def playback_marker(client, ident):
@@ -164,7 +188,14 @@ async def run(args):
             return {"status": "skipped", "reason": "empty_or_code", "request_id": ident}
         if private_file(OUTPUT, ident, ".wav").exists():
             raise ClientFailure("output_exists")
-        data = {"request_id": ident, "text": filtered, "voice_id": args.voice_id, "format": "wav"}
+        spec = style_spec(getattr(args, "style", DEFAULT_STYLE))
+        data = {
+            "request_id": ident,
+            "text": filtered,
+            "voice_id": args.voice_id,
+            "format": "wav",
+            "style": spec.id,
+        }
         t = perf_counter()
         with reserve_playback(client, ident) if args.play else nullcontext() as permit:
             result = await call(http, client, "POST", "speak", data)
@@ -201,6 +232,7 @@ def main():
         if name == "speak":
             p.add_argument("--stdin", action="store_true", required=True, help="Read UTF-8 plaintext only")
             p.add_argument("--voice-id", default=VOICE)
+            p.add_argument("--style", default=DEFAULT_STYLE, choices=list(STYLES))
             p.add_argument("--request-id")
             p.add_argument(
                 "--play", action="store_true", help="Explicitly play using the default Windows device"

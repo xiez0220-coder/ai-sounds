@@ -18,10 +18,12 @@ from .engines import Engine
 from .gateway import socket_protocol
 from .jobs import Ledger
 from .listening import Listener, LocalSpeech, even_ms
+from .paths import VOICE
 from .rtc import BrowserPeer
-from .security import Problem, exact
+from .security import Problem, exact, voice_id
 from .text import plain_text
 from .turns import compact, stop_request
+from .voices import DEFAULT_STYLE, cfg_value, style_spec
 
 
 class Front:
@@ -60,11 +62,12 @@ class Front:
     async def warm(self):
         async def llm():
             await self.llm.start(self.gateway.http)
-            for question in ["你好。", "三加五等于几？"]:
-                async for _ in stream_answer(
-                    self.gateway.http, self.llm, question, maximum=12, warmup=True
-                ):
-                    pass
+            if getattr(self.llm, "needs_warmup", True):
+                for question in ["你好。", "三加五等于几？"]:
+                    async for _ in stream_answer(
+                        self.gateway.http, self.llm, question, maximum=12, warmup=True
+                    ):
+                        pass
 
         async def tts():
             async with self.gateway.broker.lease("duplex"):
@@ -155,6 +158,17 @@ class Session:
         self.on_hold = False
         self.cancel_at = {}
         self.accepted_offer = False
+        self.voice = VOICE
+        self.style = DEFAULT_STYLE
+
+    def _allowed_voices(self):
+        return self.gateway.allowed_voices()
+
+    def _voice_name(self):
+        for item in self.gateway.voice_catalog():
+            if item["voice_id"] == self.voice:
+                return item["name"]
+        return "清禾" if self.voice == VOICE else self.voice
 
     @property
     def in_reply(self):
@@ -269,9 +283,28 @@ class Session:
 
         try:
             await llm.start(self.gateway.http)
-            tokens = stream_answer(self.gateway.http, llm, text, self.history)
+            spec = style_spec(self.style)
+            speak_kwargs = {}
+            if self.voice != VOICE or spec.id != DEFAULT_STYLE:
+                speak_kwargs = {
+                    "voice": self.voice,
+                    "instruction": spec.instruction if spec.id != DEFAULT_STYLE else None,
+                    "cfg": cfg_value(spec),
+                }
+            tokens = stream_answer(
+                self.gateway.http, llm, text, self.history, getattr(llm, "max_tokens", 160)
+            )
             answer, count = await speak_answer(
-                self.gateway.broker, "duplex", ticket, self.peer.out, gen, tokens, timeline, delta, mark
+                self.gateway.broker,
+                "duplex",
+                ticket,
+                self.peer.out,
+                gen,
+                tokens,
+                timeline,
+                delta,
+                mark,
+                **speak_kwargs,
             )
             if not current():
                 raise asyncio.CancelledError
@@ -316,10 +349,19 @@ class Session:
         try:
             async with asyncio.timeout(115):
                 await self.front.warm()
+                voice_id(self.voice, self._allowed_voices())
                 await asyncio.wait_for(self.peer.connected.wait(), 15)
             self.listener = Listener(self, self.front.models, mode)
             self.ready = True
-            self.emit("ready", mode=mode, local=True, model="Qwen2.5 1.5B", voice="清禾")
+            self.emit(
+                "ready",
+                mode=mode,
+                local=getattr(self.front.llm, "is_local", True),
+                model=getattr(self.front.llm, "display_name", "Qwen2.5 1.5B"),
+                voice=self._voice_name(),
+                voice_id=self.voice,
+                style=self.style,
+            )
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - all model initializers share a safe fallback
@@ -331,10 +373,18 @@ class Session:
             raise Problem(400, "bad_message")
         cmd = data.get("type")
         if cmd == "offer":
-            exact(data, ["type", "sdp", "mode"])
+            exact(data, ["type", "sdp", "mode", "voice_id", "style"])
             mode = data.get("mode", "headset")
             if self.accepted_offer or mode not in ("headset", "speaker"):
                 raise Problem(400, "invalid_offer")
+            new_voice = voice_id(data.get("voice_id", self.voice), self._allowed_voices())
+            new_style = (
+                style_spec(data["style"]).id
+                if "style" in data and data["style"] is not None
+                else self.style
+            )
+            self.voice = new_voice
+            self.style = new_style
             self.accepted_offer = True
             answer = await self.peer.answer(data.get("sdp"))
             self.emit("answer", sdp=answer)
@@ -345,6 +395,17 @@ class Session:
             await self.ws.close()
         elif not self.ready:
             raise Problem(409, "not_ready")
+        elif cmd == "voice":
+            exact(data, ["type", "voice_id", "style"])
+            new_voice = voice_id(data.get("voice_id", self.voice), self._allowed_voices())
+            new_style = (
+                style_spec(data["style"]).id
+                if "style" in data and data["style"] is not None
+                else self.style
+            )
+            self.voice = new_voice
+            self.style = new_style
+            self.emit("voice", voice_id=self.voice, style=self.style)
         elif cmd == "stop":
             self.cancel()
             self.listener.reset()

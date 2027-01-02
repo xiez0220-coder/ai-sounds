@@ -18,7 +18,9 @@ from .paths import HOST, LOGS, RATE, REPO, VOICE
 from .security import Access, Problem, check_id, exact, voice_id
 from .sound import wav
 from .text import plain_text, spoken
+from .voices import DEFAULT_STYLE, cfg_value, snapshot, style_catalog, style_spec
 
+CLIENT = web.RequestKey("client", str)
 STATIC = {
     "/": "index.html",
     "/app.js": "app.js",
@@ -27,11 +29,6 @@ STATIC = {
     "/echo.js": "echo.js",
     "/verify.js": "verify.js",
     "/mark.svg": "mark.svg",
-}
-STYLES = {
-    "natural": "Speak clearly and naturally.",
-    "gentle": "Speak gently in a warm, relaxed voice.",
-    "brisk": "Speak clearly and briskly, with short pauses.",
 }
 # A whole 500-character request can arrive one character at a time, even
 # with a flush after each fragment. Bound extra instructions and empty frames.
@@ -82,6 +79,23 @@ class Gateway:
         self.sockets = set()
         self.errors = LOGS / (tag + "-errors.jsonl")
 
+    def _require_studio_or_web(self, request):
+        client = request[CLIENT]
+        if client != "studio" and not client.startswith("web-"):
+            raise Problem(403, "forbidden")
+
+    def _voice_snapshot(self):
+        catalog = self.broker.engine.voices
+        if not catalog:
+            raise Problem(503, "voice_integrity_failed")
+        return catalog
+
+    def voice_catalog(self):
+        return [v.public() for v in self._voice_snapshot()]
+
+    def allowed_voices(self):
+        return {v.voice_id for v in self._voice_snapshot()}
+
     def note(self, event, exc):
         # Never serialize request bodies, headers, tokens, exception messages, or paths.
         import time
@@ -104,7 +118,7 @@ class Gateway:
             if request.query_string:
                 raise Problem(400, "no_query")
             if request.path not in STATIC and request.path != "/v1/exchange":
-                request["client"] = self.access.client(request)
+                request[CLIENT] = self.access.client(request)
             return await handler(request)
         except Problem as e:
             return api_response(e.code, e.status)
@@ -147,7 +161,7 @@ class Gateway:
         return web.FileResponse(REPO / "templates" / "duplex-cases.json")
 
     async def invite(self, request):
-        if request["client"] != "studio":
+        if request[CLIENT] != "studio":
             raise Problem(403, "forbidden")
         return web.json_response({"code": self.access.invite(), "expires_in": 90})
 
@@ -159,53 +173,52 @@ class Gateway:
 
     async def health(self, request):
         b = self.broker
-        return web.json_response(
-            {
-                "status": "ok",
-                "version": __version__,
-                "phase": self.phase,
-                "engine": "Breeze-TTS-2.cpp",
-                "engine_version": "0.1.7",
-                "model": "Q6_K",
-                "loaded": b.engine.running,
-                "engine_state": b.engine.state_name,
-                "sample_rate": RATE,
-                "format": "pcm-s16le",
-                "channels": 1,
-                "active": int(b.active is not None),
-                "waiting": max(0, len(b.tickets) - int(b.active is not None)),
-                "idle_seconds": self.idle,
-                "instance_starts": b.engine.starts,
-                "cloud_fallback": False,
-            }
-        )
+        payload = {
+            "status": "ok",
+            "version": __version__,
+            "phase": self.phase,
+            "engine": "Breeze-TTS-2.cpp",
+            "engine_version": "0.1.7",
+            "model": "Q6_K",
+            "loaded": b.engine.running,
+            "engine_state": b.engine.state_name,
+            "sample_rate": RATE,
+            "format": "pcm-s16le",
+            "channels": 1,
+            "active": int(b.active is not None),
+            "waiting": max(0, len(b.tickets) - int(b.active is not None)),
+            "idle_seconds": self.idle,
+            "instance_starts": b.engine.starts,
+            "cloud_fallback": False,
+        }
+        return web.json_response(payload)
 
     async def voices(self, request):
+        engine = self.broker.engine
+        scanned = await asyncio.to_thread(snapshot)
+        if not engine.running and not engine.mutex.locked():
+            engine.voices = scanned
         return web.json_response(
             {
-                "voices": [
-                    {
-                        "voice_id": VOICE,
-                        "name": "清禾",
-                        "language": "zh-CN",
-                        "styles": list(STYLES),
-                        "synthetic": True,
-                        "scope": "personal-local",
-                    }
-                ]
+                "voices": self.voice_catalog(),
+                "pending_restart": engine.voices != scanned,
+                "styles": style_catalog(),
+                "default_voice": VOICE,
+                "default_style": DEFAULT_STYLE,
             }
         )
 
     async def cancel(self, request):
         data = await body(request, ["request_id"])
         ident = check_id(data.get("request_id"))
-        self.broker.cancel(request["client"], ident)
+        self.broker.cancel(request[CLIENT], ident)
         return web.json_response({"status": "cancelled", "request_id": ident})
 
     async def speak(self, request):
-        data = await body(request, ["request_id", "voice_id", "text", "format"])
+        data = await body(request, ["request_id", "voice_id", "text", "format", "style"])
         ident = check_id(data.get("request_id", secrets.token_hex(16)))
-        voice_id(data.get("voice_id", VOICE))
+        selected_voice = voice_id(data.get("voice_id", VOICE), self.allowed_voices())
+        spec = style_spec(data.get("style"))
         fmt = data.get("format", "wav")
         if fmt not in ("wav", "pcm"):
             raise Problem(422, "invalid_format")
@@ -218,11 +231,16 @@ class Gateway:
             "X-Sample-Format": "s16le",
             "X-Channels": "1",
         }
+        instruction = spec.instruction if spec.id != DEFAULT_STYLE else None
+        cfg = cfg_value(spec)
         resp = None
         try:
-            async with self.broker.lease(request["client"], ident) as ticket:
+            async with self.broker.lease(request[CLIENT], ident) as ticket:
+                voice_id(selected_voice, self.allowed_voices())
                 headers["X-Queue-And-Wake-Ms"] = str(round((ticket.started - ticket.enqueued) * 1000))
-                async with await self.broker.speech(text) as r:
+                async with await self.broker.speech(
+                    text, voice=selected_voice, instruction=instruction, cfg=cfg
+                ) as r:
                     buf = bytearray()
                     total = 0
                     async for chunk in r.content.iter_any():
@@ -261,7 +279,7 @@ class Gateway:
             raise
 
     async def stream(self, request):
-        client = request["client"]
+        client = request[CLIENT]
         ws = web.WebSocketResponse(
             protocols=socket_protocol(request),
             max_msg_size=8192,
@@ -289,15 +307,23 @@ class Gateway:
             except asyncio.QueueFull:
                 raise Problem(429, "queue_full") from None
 
-        async def bridge():
+        async def bridge(selected_voice, spec):
             native = None
             feed = None
             done = False
             try:
                 async with self.broker.lease(client, ident):
-                    native = await up.connect(self.http, self.broker.engine)
+                    voice_id(selected_voice, self.allowed_voices())
+                    instruction = spec.instruction if spec.id != DEFAULT_STYLE else None
+                    native = await up.connect(
+                        self.http,
+                        self.broker.engine,
+                        cfg=cfg_value(spec),
+                        voice=selected_voice,
+                        instruction=instruction,
+                    )
                     try:
-                        await send("started", voice_id=VOICE)
+                        await send("started", voice_id=selected_voice, style=spec.id)
 
                         async def writer():
                             while True:
@@ -356,14 +382,16 @@ class Gateway:
                 if kind == "start":
                     if worker and not worker.done():
                         raise Problem(409, "already_active")
-                    exact(data, ["type", "voice_id", "request_id"])
-                    voice_id(data.get("voice_id", VOICE))
+                    exact(data, ["type", "voice_id", "request_id", "style"])
+                    selected_voice = voice_id(data.get("voice_id", VOICE), self.allowed_voices())
+                    spec = style_spec(data.get("style"))
                     ident = check_id(data.get("request_id", secrets.token_hex(16)))
                     self.broker.check(client, ident)
                     pending = asyncio.Queue(STREAM_PENDING)
                     consumed = 0
                     ended = False
-                    worker = asyncio.create_task(bridge())
+                    stream_cfg = spec.cfg_scale
+                    worker = asyncio.create_task(bridge(selected_voice, spec))
                     await asyncio.sleep(0)
                 elif not worker or worker.done():
                     raise Problem(400, "not_started")
@@ -385,10 +413,11 @@ class Gateway:
                     enqueue({"type": kind, "text": spoken(part) if part else ""})
                 elif kind == "instruction":
                     exact(data, ["type", "style"])
-                    style = data.get("style")
-                    if not isinstance(style, str) or style not in STYLES:
-                        raise Problem(422, "invalid_style")
-                    enqueue({"type": kind, "instruction": STYLES[style]})
+                    spec = style_spec(data.get("style"))
+                    if spec.cfg_scale != stream_cfg:
+                        await send("style_requires_restart", style=spec.id)
+                        continue
+                    enqueue({"type": kind, "instruction": spec.instruction})
                 else:
                     raise Problem(400, "not_supported")
         except (TimeoutError, ValueError, Problem) as exc:
@@ -405,13 +434,13 @@ class Gateway:
     async def dialogue(self, request):
         if self.phase != 2 or self.front is None:
             raise Problem(404, "dialogue_disabled")
-        if request["client"] != "studio" and not request["client"].startswith("web-"):
-            raise Problem(403, "forbidden")
+        self._require_studio_or_web(request)
         return await self.front.handle(request)
 
     async def ready(self, app):
         self.http = aiohttp.ClientSession(trust_env=False)
         self.broker = Broker(self.http, Engine(log_tag=self.tag, idle_seconds=self.idle))
+        self.broker.engine.voices = await asyncio.to_thread(snapshot)
         if self.phase == 2:
             from .dialogue import Front
 

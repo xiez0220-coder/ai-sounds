@@ -63,7 +63,9 @@ async def stream(monkeypatch, messages, *, native=None):
     monkeypatch.setattr(gateway.up, "connect", AsyncMock(return_value=native))
     app = gateway.Gateway.__new__(gateway.Gateway)  # skip real access keys and server setup
     app.sockets, app.http = set(), object()
-    app.broker = SimpleNamespace(lease=lease, check=Mock(), engine=object())
+    app.broker = SimpleNamespace(
+        lease=lease, check=Mock(), engine=SimpleNamespace(voices=gateway.snapshot())
+    )
     app.note = Mock()
     request = MagicMock(headers={})
     request.__getitem__.return_value = "codex"
