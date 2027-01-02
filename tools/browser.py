@@ -1,9 +1,26 @@
 """Headless test browser. Synthetic input only, temporary profile, silent output."""
 
+import os
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
+
+
+async def _launch_browser(playwright, args):
+    preferred = os.environ.get("AI_SOUNDS_BROWSER_CHANNEL", "").strip()
+    channels = [preferred] if preferred else ["chrome", "msedge", None]
+    last_error = None
+    for channel in channels:
+        kwargs = {"headless": True, "args": args}
+        if channel:
+            kwargs["channel"] = channel
+        try:
+            return await playwright.chromium.launch(**kwargs)
+        except PlaywrightError as exc:
+            last_error = exc
+    raise last_error
 
 
 @asynccontextmanager
@@ -23,7 +40,7 @@ async def browser_page(size=(1400, 920)):
             "--disable-component-update",
             "--no-first-run",
         ]
-        b = await p.chromium.launch(channel="chrome", headless=True, args=args)
+        b = await _launch_browser(p, args)
         try:
             ctx = await b.new_context(
                 locale="zh-CN",

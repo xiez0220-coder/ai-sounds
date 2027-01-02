@@ -30,7 +30,8 @@ def fetch(url, dest, size, sha, workers=6, block=16 * 1024 * 1024):
             print("Verified existing", dest.name, flush=True)
             return dest
         raise FileExistsError("Refusing to overwrite a different file: " + str(dest))
-    parts = dest.parent / (".parts-" + sha)
+    source = hashlib.sha256(url.encode()).hexdigest()[:16]
+    parts = dest.parent / (".parts-" + sha + "-" + source)
     parts.mkdir(exist_ok=True, parents=True)
     proxy = os.getenv("HTTPS_PROXY") or urllib.request.getproxies().get("https")
     cmd = [
@@ -117,6 +118,9 @@ def fetch(url, dest, size, sha, workers=6, block=16 * 1024 * 1024):
                     h.update(buf)
                     out.write(buf)
     if h.hexdigest() != sha or tmp.stat().st_size != size:
+        tmp.unlink(missing_ok=True)
+        for offset in starts:
+            (parts / str(offset)).unlink(missing_ok=True)
         raise ValueError("Integrity check failed: " + dest.name)
     tmp.rename(dest)
     for offset in starts:

@@ -5,7 +5,9 @@ param(
     [switch]$VerifyOnly,
     [switch]$AcceptModelTerms,
     [switch]$SkipDsh,
-    [switch]$Diagnostics
+    [switch]$Diagnostics,
+    [ValidateSet('default', 'cn')]
+    [string]$Mirror = 'default'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -73,6 +75,8 @@ $env:TMP=$env:TEMP
 $py="$rt\env\speech\Scripts\python.exe"
 $uv="$rt\tools\uv\bin\uv.exe"
 $dsh="$rt\engines\dsh-0.4"
+$pypiIndex = if ($Mirror -eq 'cn') { 'https://pypi.tuna.tsinghua.edu.cn/simple' } else { 'https://pypi.org/simple' }
+$npmRegistry = if ($Mirror -eq 'cn') { 'https://registry.npmmirror.com' } else { 'https://registry.npmjs.org' }
 Push-Location -LiteralPath $repo
 try {
     if (-not $VerifyOnly) {
@@ -80,7 +84,7 @@ try {
             $null = New-Item -ItemType Directory -Path $f -Force
         }
         if (-not (Test-Path -LiteralPath $uv)) {
-            & python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: --target "$rt\tools\uv" uv==0.14.0
+            & python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: -i $pypiIndex --target "$rt\tools\uv" uv==0.14.0
             Assert-ProcessOk 'Install local uv'
         }
         if (-not (Test-Path -LiteralPath $py)) {
@@ -89,12 +93,12 @@ try {
             & $uv venv --python 3.12.16 "$rt\env\speech"
             Assert-ProcessOk 'Create environment'
         }
-        & $uv pip install --python $py --index-url https://pypi.org/simple --only-binary :all: -r requirements-windows.txt
+        & $uv pip install --python $py --index-url $pypiIndex --only-binary :all: -r requirements-windows.txt
         Assert-ProcessOk 'Install dependencies'
     }
     & $uv pip check --python $py --offline
     Assert-ProcessOk 'Check Python packages'
-    $provisionArgs = @('-m','tools.provision')
+    $provisionArgs = @('-m','tools.provision','--mirror',$Mirror)
     if ($VerifyOnly) { $provisionArgs += '--verify-only' }
     if ($Diagnostics) { $provisionArgs += '--diagnostics' }
     & $py @provisionArgs
@@ -116,7 +120,7 @@ try {
             }
         }
         if ((-not $VerifyOnly) -and (-not (Test-Path -LiteralPath "$dsh\node_modules"))) {
-            & npm.cmd ci --prefix $dsh --ignore-scripts --no-audit --no-fund --cache "$rt\cache\npm" --registry https://registry.npmjs.org
+            & npm.cmd ci --prefix $dsh --ignore-scripts --no-audit --no-fund --cache "$rt\cache\npm" --registry $npmRegistry
             Assert-ProcessOk 'Install isolated DSH'
         }
         foreach ($entry in @('node-win-x64\bin\node.exe','@deepseek-ai\dsh\lib\bin.js','@deepseek-ai\dsh-text-to-speech\lib\index.js')) {
