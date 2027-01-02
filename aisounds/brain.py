@@ -95,7 +95,7 @@ class Timeline:
         self.marks.setdefault(key, round((v - self.origin) * 1000, 2))
 
 
-async def feed_tokens(ws, tokens, clock, on_text):
+async def feed_tokens(ws, tokens, clock, on_text, sent=None):
     """Write partial content as it arrives. Keep decimal numbers intact."""
     whole = ""
     pending = ""
@@ -118,6 +118,8 @@ async def feed_tokens(ws, tokens, clock, on_text):
         if first_piece:
             first_piece = False
             clock.mark("tts_text")
+            if sent is not None:
+                sent.set()
 
     async for token in tokens:
         if not token:
@@ -162,17 +164,36 @@ async def feed_tokens(ws, tokens, clock, on_text):
     clock.mark("first_clause")
     await ws.send_json({"type": "end"})
     clock.mark("tts_end_sent")
+    if sent is not None:
+        sent.set()
     return whole.strip(), count
 
 
-async def speak_answer(broker, owner, ticket, playout, generation, tokens, timeline, on_text, on_event):
+async def speak_answer(
+    broker,
+    owner,
+    ticket,
+    playout,
+    generation,
+    tokens,
+    timeline,
+    on_text,
+    on_event,
+    *,
+    voice=up.VOICE,
+    instruction=None,
+    cfg=up.CFG,
+):
     async with broker.lease(owner, ticket):
-        native = await up.connect(broker.http, broker.engine)
+        native = await up.connect(broker.http, broker.engine, cfg=cfg, voice=voice, instruction=instruction)
         timeline.mark("tts_ready")
         sender = None
         done = False
 
+        sent = asyncio.Event()
+
         async def receive():
+            await sent.wait()
             heard = False
             while True:
                 part = await up.recv(native, 25)
@@ -192,7 +213,7 @@ async def speak_answer(broker, owner, ticket, playout, generation, tokens, timel
                     return
 
         try:
-            sender = asyncio.create_task(feed_tokens(native, tokens, timeline, on_text))
+            sender = asyncio.create_task(feed_tokens(native, tokens, timeline, on_text, sent))
             receiver = asyncio.create_task(receive())
             (reply, n), _ = await asyncio.gather(sender, receiver)
             done = True

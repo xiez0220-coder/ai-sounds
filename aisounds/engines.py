@@ -24,11 +24,11 @@ from .paths import (
     LOGS,
     PRIVATE,
     TTS_MODEL,
-    VOICE,
     VOICES,
-    load_json,
     save_bytes,
 )
+from .security import Problem
+from .voices import snapshot
 
 
 def free_ports(n):
@@ -154,6 +154,7 @@ class Engine:
         self.releasing = False
         self.ports = []
         self.mutex = asyncio.Lock()
+        self.voices = ()
         self.starts = 0
         self.last_use = 0
         self.start_seconds = None
@@ -194,14 +195,16 @@ class Engine:
     def args(self):
         if self.kind == "tts":
             import tempfile
-            from hashlib import sha256
 
-            blob = (VOICES / (VOICE + ".breeze")).read_bytes()
-            meta = load_json(PRIVATE / "licenses" / (VOICE + ".json"))
-            if sha256(blob).hexdigest() != meta["voice_sha256"]:
-                raise RuntimeError("Voice integrity check failed")
             self.stage = tempfile.TemporaryDirectory(dir=PRIVATE / "tmp", prefix="session-")
-            save_bytes(Path(self.stage.name) / (VOICE + ".breeze"), blob)
+            try:
+                self.voices = snapshot(Path(self.stage.name), VOICES, PRIVATE / "licenses")
+                if not self.voices:
+                    raise Problem(503, "voice_integrity_failed")
+            except BaseException:
+                self.stage.cleanup()
+                del self.stage
+                raise
             return [
                 BREEZE / "breeze-server.exe",
                 TTS_MODEL,
@@ -266,7 +269,14 @@ class Engine:
             self.ports = free_ports(2 if self.kind == "tts" else 1)
             t0 = time.monotonic()
             try:
-                args = self.args()
+                # Do not clean the stage underneath a cancelled worker thread.
+                prepare = asyncio.create_task(asyncio.to_thread(self.args))
+                try:
+                    args = await asyncio.shield(prepare)
+                except asyncio.CancelledError:
+                    with suppress(Exception):
+                        await prepare
+                    raise
                 self.proc = spawn(args, self.log, cwd=self.stage.name if self.kind == "tts" else None)
                 self.starts += 1
                 while time.monotonic() - t0 < timeout:

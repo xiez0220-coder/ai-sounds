@@ -44,10 +44,11 @@ def check_id(value):
     return value
 
 
-def voice_id(value):
-    if value != VOICE:
+def voice_id(value, allowed=None):
+    permitted = {VOICE} if allowed is None else set(allowed)
+    if not isinstance(value, str) or value not in permitted:
         raise Problem(403, "voice_denied")
-    return VOICE
+    return value
 
 
 def exact(data, allowed):

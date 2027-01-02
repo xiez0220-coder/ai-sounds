@@ -26,6 +26,9 @@
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
 <symbol id="i-comment" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2zM7 10h.3m4.5 0h.3m4.5 0h.3"/></symbol>
+<symbol id="i-voice" viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0"/></symbol>
+<symbol id="i-tune" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2 2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-speed" viewBox="0 0 24 24"><path d="M12 13l4-4M4.6 18a9 9 0 1 1 14.8 0"/><circle cx="12" cy="13" r="1.5"/></symbol>
 </svg>
 <header>
 <div class="wrap top">
@@ -34,7 +37,7 @@
 <button id="tabTalk" aria-pressed="true"><svg><use href="#i-wave"/></svg>实时对话</button>
 <button id="tabRead" aria-pressed="false"><svg><use href="#i-book"/></svg>文字朗读</button>
 </nav>
-<div class="topright"><span id="health"><i></i><span>正在连接</span></span><button class="quiet square" aria-label="使用帮助" id="help"><svg><use href="#i-info"/></svg></button></div>
+<div class="topright"><span id="health"><i></i><span>正在连接</span></span><button type="button" class="quiet square" aria-label="使用帮助" id="help"><svg><use href="#i-info"/></svg></button></div>
 </div>
 </header>
 <main class="wrap">
@@ -49,7 +52,7 @@
 <div class="layout" id="workspace" hidden>
 <section class="stage" aria-label="语音控制">
 <div class="stageHead">
-<div class="voice"><span class="spark"></span>清禾<span class="divider"></span><small>普通话</small></div>
+<div class="voice"><span class="spark"></span><span id="voiceName">清禾</span><span class="divider"></span><small id="voiceMeta">普通话</small></div>
 <time id="duration">00:00</time>
 </div>
 <div class="landscape">
@@ -59,6 +62,19 @@
 <div class="stageControls">
 <h1 id="headline" aria-live="polite">准备好，随时开聊</h1>
 <p id="hint">开始后才会使用麦克风，讲话时可以随时打断。</p>
+<div id="voiceRow"><span class="deviceGroup"><label for="voiceSelect"><svg><use href="#i-voice"/></svg></label>
+<select id="voiceSelect" aria-label="选择音色"><option value="qinghe">清禾</option></select></span>
+<span class="deviceGroup"><label for="styleSelect"><svg><use href="#i-tune"/></svg></label>
+<select id="styleSelect" aria-label="选择朗读风格"><option value="natural">自然</option></select></span>
+<span class="deviceGroup" id="rateGroup" hidden><label for="rateSelect"><svg><use href="#i-speed"/></svg></label>
+<select id="rateSelect" aria-label="朗读倍速">
+<option value="0.75">0.75×</option>
+<option value="1" selected>1.0×</option>
+<option value="1.15">1.15×</option>
+<option value="1.25">1.25×</option>
+<option value="1.5">1.5×</option>
+</select></span>
+<button type="button" class="soft compact" id="previewVoice" hidden><svg><use href="#i-play"/></svg>试听</button></div>
 <div id="deviceRow"><span class="deviceGroup"><label for="mode"><svg><use href="#i-ear"/></svg></label>
 <select id="mode" aria-label="音频设备模式"><option value="headset">耳麦模式</option><option value="speaker">扬声器模式（试用）</option></select></span>
 <span class="deviceGroup"><label for="micDevice"><svg><use href="#i-mic"/></svg></label>

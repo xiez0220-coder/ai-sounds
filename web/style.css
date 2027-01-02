@@ -18,8 +18,8 @@ svg{height:19px;width:19px;stroke:currentColor;stroke-width:1.75;fill:none;strok
 header{background:var(--paper);border-bottom:1px solid var(--edge)}
 .top{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center;padding:18px 0}
 .brand,.topright,nav,#health,.buttons,.panelHead,.stageHead,.voice,footer,footer span,.count{display:flex;align-items:center}
-.brand{gap:12px;font:650 22px/1.2 "Segoe UI",sans-serif;letter-spacing:-.75px}
-.topright{justify-content:flex-end;gap:17px}
+.brand{gap:12px;font:650 22px/1.2 "Segoe UI",sans-serif;letter-spacing:-.75px;white-space:nowrap;min-width:0}
+.topright{justify-content:flex-end;gap:10px;min-width:0}
 #health{gap:9px;color:var(--hint);font-size:13px;font-weight:500}
 #health i,.spark{width:7px;height:7px;border-radius:50%;background:#99a19c}
 #health[data-online=true] i,.spark{background:#3d8c5d;box-shadow:0 0 0 4px #32906216}
@@ -61,20 +61,27 @@ box-shadow:0 0 0 11px #fff9,0 0 0 28px #ffffff36,0 16px 45px #2863301c;backdrop-
 [data-live=true] .tone b:nth-child(3){animation-delay:-.65s}
 [data-live=true] .tone b:nth-child(4){animation-delay:-.21s}
 @keyframes level{from{transform:scaleY(.45)}to{transform:scaleY(1.12)}}
-.stageControls{padding:6px 24px 36px;display:flex;align-items:center;flex-direction:column;min-height:227px}
-h1{font-size:clamp(24px,2.3vw,32px);line-height:1.4;font-weight:640;letter-spacing:.01em;text-align:center}
+.stageControls{padding:4px 24px 28px;display:flex;align-items:center;flex-direction:column;min-height:220px;min-width:0}
+h1{font-size:clamp(24px,2.3vw,32px);line-height:1.4;font-weight:640;letter-spacing:.01em;text-align:center;max-width:100%;overflow-wrap:anywhere}
 h2{font-size:17px;font-weight:630;letter-spacing:.02em}h3{font-size:17px;font-weight:600}
-#hint,#auth p,#playerHint{color:var(--hint);font-size:14px;margin-top:8px;line-height:1.8;text-align:center}
-#deviceRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;font-size:13px;color:#456453;margin:12px 0 16px;max-width:100%}
+#hint,#auth p,#playerHint{color:var(--hint);font-size:14px;margin-top:8px;line-height:1.8;text-align:center;max-width:100%;overflow-wrap:anywhere}
+#voiceRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;font-size:13px;color:#27533d;margin:10px 0 6px;max-width:100%}
+#voiceRow select{border:1px solid #cfe0d2;background:#ffffffb8;border-radius:10px;height:32px;padding:0 8px;max-width:156px;text-overflow:ellipsis;overflow:hidden;color:var(--ink);font-size:13px}
+#voiceRow select:hover:not(:disabled){background:#fff;border-color:#9fc0a8}
+#voiceRow select:disabled{opacity:.65;cursor:default}
+#voiceRow svg{height:15px;width:15px;color:#456453;vertical-align:middle}
+button.compact{height:32px;padding:0 12px;border-radius:10px;font-size:13px;gap:5px}
+button.compact svg{width:14px;height:14px}
+#deviceRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;font-size:13px;color:#456453;margin:4px 0 12px;max-width:100%}
 .deviceGroup{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}
 #deviceRow select{border:none;background:transparent;max-width:180px;text-overflow:ellipsis;overflow:hidden}#deviceRow svg{height:16px;width:16px;vertical-align:middle}
 #micMeter{display:flex;align-items:center;gap:8px;width:min(220px,86%);font-size:12px;color:var(--hint);margin:-4px 0 12px}
 .meterTrack{flex:1;height:6px;border-radius:99px;background:#dce6dc;overflow:hidden}
 #micFill{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#3d8c5d,#1f6c4c);transition:width 50ms linear}
 #micMeter[data-muted=true] #micFill{background:#b8c2ba}
-.buttons{gap:10px}
+.buttons{gap:10px;flex-wrap:wrap}
 .large{min-width:178px;height:52px;border-radius:28px;font-size:16px;box-shadow:0 6px 16px #1d63311c}
-#talkActions{min-height:52px;margin-top:auto}
+#talkActions{min-height:52px;margin-top:auto;justify-content:center;max-width:100%}
 .sheet{display:flex;flex-direction:column;overflow:hidden}
 .panelHead{padding:21px 25px 18px;border-bottom:1px solid #edf0eb}
 .scroll{display:flex;flex-direction:column;padding:20px 24px;gap:18px;overflow-y:auto;scrollbar-width:thin;flex:1}
@@ -99,8 +106,8 @@ input::placeholder,textarea::placeholder{color:#8a978d;font-size:14px}
 .taskText{flex:1}.taskText h2{font-size:15px}.taskText p{font-size:13px;color:var(--muted);margin-top:3px}
 progress{position:absolute;bottom:0;left:0;width:100%;height:4px;border:none;accent-color:#407e56}
 progress::-webkit-progress-bar{background:#eaf0ea}progress::-webkit-progress-value{background:#40815c}
-footer{padding:20px 2px 26px;color:#65796b;font-size:12px}
-footer svg{width:16px;height:16px}footer span{gap:7px}
+footer{padding:20px 2px 26px;color:#65796b;font-size:12px;flex-wrap:wrap;gap:8px 16px}
+footer svg{width:16px;height:16px}footer span{gap:7px;min-width:0;overflow-wrap:anywhere}
 #reading{flex:1;padding:24px 26px;line-height:1.9;outline:none;overflow-y:auto}
 #reading:focus{background:#fdfefb}.count{padding:6px 24px 16px 16px}
 .readerActions{justify-content:flex-end;border-top:1px solid var(--edge);padding:20px 24px}
@@ -129,22 +136,26 @@ dialog button{float:right}#facts{color:var(--green);font-size:13px}
 #savedReview{color:var(--green);background:var(--mint);border:1px solid var(--edge);padding:8px 14px;border-radius:14px;margin-bottom:14px;font-size:13px}
 #savedReview #testExport{color:var(--green);background:var(--paper);border-color:var(--edge)}
 #review .testInfo{border-top:1px solid var(--edge);margin:19px 0 0;padding-top:15px}
-@media(max-width:490px){
- #review{padding:18px}.testActions{gap:8px}#review button{padding-inline:12px}
- .testFields{gap:8px}.testFields select{font-size:13px;padding:9px 4px}
- .panelHead .buttons{gap:2px}.panelHead .quiet{padding-inline:6px}
- #deviceRow select{max-width:126px}
-}
 @media(max-width:820px){
- .layout,body[data-mode=read] .layout{grid-template-columns:1fr;grid-template-rows:440px 450px auto;gap:16px}
- .top{grid-template-columns:1fr auto;gap:15px;padding:12px 0}nav{grid-column:1/-1;grid-row:2}nav button{flex:1}
+ .layout,body[data-mode=read] .layout{grid-template-columns:1fr;grid-template-rows:minmax(440px,auto) 450px auto;gap:16px}
+ .top{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px 0}nav{grid-column:1/-1;grid-row:2}nav button{flex:1;min-width:0}
  .stageControls{padding-bottom:24px;min-height:208px}.dial{transform:scale(.81)}.jobs{flex-wrap:wrap;padding:18px}
- .topright{gap:9px}.brand{font-size:20px}.brand img{width:32px;height:32px}main{padding-top:16px}
- .jobs .buttons{flex-basis:100%}.jobs button{flex:1}.topright #health{font-size:12px}
+ .topright{gap:8px}.brand{font-size:20px}.brand img{width:32px;height:32px}main{padding-top:16px}
+ .jobs .buttons{flex-basis:100%}.jobs button{flex:1;min-width:0}.topright #health{font-size:12px}
  #hint{font-size:13px}.stageHead{padding:20px 22px 0}.wrap{width:92vw}
  .panelHead{padding:14px 18px}.scroll{padding:16px}.composer{margin:6px 14px 15px}
  .readerActions{padding:14px}#auth{margin:30px auto;padding:24px}
  #talkActions button:not(.large){padding-inline:12px}.stageControls{padding-inline:14px}
  footer{flex-wrap:wrap;gap:12px}.stage,.sheet{border-radius:19px}
+}
+@media(max-width:490px){
+ #review{padding:18px}.testActions{gap:8px}#review button{padding-inline:12px}
+ .testFields{gap:8px}.testFields select{font-size:13px;padding:9px 4px}
+ .panelHead .buttons{gap:2px}.panelHead .quiet{padding-inline:6px}
+ #deviceRow select{max-width:126px}#voiceRow select{max-width:126px}
+ .top{grid-template-columns:minmax(0,1fr) auto;gap:8px}.brand{font-size:18px;gap:8px}.brand img{width:28px;height:28px}
+ .topright{gap:6px}#health{gap:6px}
+ #help{width:34px;height:34px}
+ nav button{padding-inline:10px}.jobs button{padding-inline:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

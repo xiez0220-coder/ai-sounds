@@ -10,6 +10,7 @@ from time import monotonic, perf_counter
 
 from . import upstream
 from .engines import Engine
+from .paths import VOICE
 from .security import Problem, check_id
 
 
@@ -87,12 +88,19 @@ class Broker:
             self.tickets.pop(ident, None)
             self.used[ident] = monotonic()
 
-    async def speech(self, text):
+    async def speech(self, text, voice=VOICE, instruction=None, cfg=upstream.CFG):
         # A preceding disconnected client may take a few frames to relinquish the native slot.
         until = perf_counter() + 3
         while True:
             try:
-                return await upstream.request(self.http, self.engine, text)
+                return await upstream.request(
+                    self.http,
+                    self.engine,
+                    text,
+                    cfg=cfg,
+                    voice=voice,
+                    instruction=instruction,
+                )
             except upstream.Busy:
                 if perf_counter() >= until:
                     raise Problem(503, "engine_busy")
