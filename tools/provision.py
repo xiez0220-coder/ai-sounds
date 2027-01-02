@@ -87,7 +87,31 @@ def unpack(archive, root, verify):
     return count
 
 
-def provision(verify=False, diagnostics=False):
+def candidate_urls(entry, mirror="default"):
+    """Return ordered HTTPS URLs for an asset entry (mirror first if requested, then primary)."""
+    urls = []
+    if mirror == "cn" and entry.get("mirror_cn"):
+        urls.append(entry["mirror_cn"])
+    urls.append(entry["url"])
+    return urls
+
+
+def fetch_with_fallback(entry, dest, mirror="default"):
+    last_error = None
+    for idx, url in enumerate(candidate_urls(entry, mirror)):
+        try:
+            return fetch(url, dest, entry["size"], entry["sha256"])
+        except (OSError, ValueError) as exc:
+            last_error = exc
+            if idx + 1 < len(candidate_urls(entry, mirror)):
+                print(
+                    f"Mirror failed for {dest.name} ({type(exc).__name__}), falling back to primary",
+                    flush=True,
+                )
+    raise last_error
+
+
+def provision(verify=False, diagnostics=False, mirror="default"):
     verify_roots(create=not verify)
     entries = load_json(REPO / "tools/assets.json")
     files = unpacked = 0
@@ -102,7 +126,7 @@ def provision(verify=False, diagnostics=False):
             if p.stat().st_size != a["size"] or digest(p) != a["sha256"]:
                 raise ValueError("Asset mismatch: " + p.name)
         else:
-            fetch(a["url"], p, a["size"], a["sha256"])
+            fetch_with_fallback(a, p, mirror)
         files += 1
         if a.get("extract"):
             unpacked += unpack(p, inside(root, a["extract"]), verify)
@@ -119,5 +143,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--verify-only", action="store_true")
     ap.add_argument("--diagnostics", action="store_true")
+    ap.add_argument("--mirror", choices=["default", "cn"], default="default")
     args = ap.parse_args()
-    provision(args.verify_only, args.diagnostics)
+    provision(args.verify_only, args.diagnostics, args.mirror)

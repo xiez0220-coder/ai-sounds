@@ -52,18 +52,21 @@
   {
     "file": "models/breeze-tts-2-q6_k.gguf",
     "url": "https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp/resolve/e4fae6493ffb8bbeacc402d1b36f18dfa18fc8d5/breeze-tts-2-q6_k.gguf",
+    "mirror_cn": "https://www.modelscope.cn/models/tardigrade4ai/Breeze-TTS-2.cpp/resolve/master/breeze-tts-2-q6_k.gguf",
     "sha256": "0eb51de6cbccd54b1c408198797254ac46b3cbd55ca1174c630eaac6d01064d3",
     "size": 3069969664
   },
   {
     "file": "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "mirror_cn": "https://www.modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
     "size": 1117320736
   },
   {
     "file": "licenses/BreezeBlue.txt",
     "url": "https://huggingface.co/BreezeBlue/Breeze-TTS-2/resolve/3e28c5151381a722f1d8661b4118c298caa77aa4/LICENSE",
+    "mirror_cn": "https://www.modelscope.cn/models/BreezeBlue/Breeze-TTS-2/resolve/master/LICENSE",
     "sha256": "f158b88cd51473925e1ce8c39f4c7c9e419304ad71371896c4ff18fa1351dca2",
     "size": 18719,
     "private": true

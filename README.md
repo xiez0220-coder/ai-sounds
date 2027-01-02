@@ -19,7 +19,7 @@ Set-Location .\ai-sounds
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -AcceptModelTerms
 ```
 
-- 安装成功会显示 `AI Sounds is ready`。无需 DSH 时可追加 `-SkipDsh`。已有环境只做离线检查时，将 `-AcceptModelTerms` 换成 `-VerifyOnly`。
+- 安装成功会显示 `AI Sounds is ready`。国内网络下载较慢时可追加 `-Mirror cn`（通过清华 PyPI、npmmirror 与魔搭镜像加速；其中清单模型与许可文件严格校验官方 SHA-256 并在镜像失败时自动回退上游，Python/npm 包管理器不自动回退）。无需 DSH 时可追加 `-SkipDsh`。已有环境只做离线检查时，将 `-AcceptModelTerms` 换成 `-VerifyOnly`。
 - 默认把引擎、模型和依赖放在 `D:\AI-Sounds-Runtime`，把音色、凭据、日志和验收原件放在 `D:\AI-Sounds-Private`。这两处均未上传。新克隆的仓库不包含原机试听样本。
 - 没有 D 盘时，在安装前用 `AI_SOUNDS_RUNTIME` 和 `AI_SOUNDS_PRIVATE` 指定两个独立的本地目录，均须位于仓库外。若只在当前 PowerShell 会话中设置变量，请在同一窗口运行启动和停止脚本。
 
