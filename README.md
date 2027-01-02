@@ -2,7 +2,7 @@
 
 AI Sounds 在 Windows 上提供中文朗读和可打断的语音对话。浏览器、Codex 和隔离版 DeepSeek Harness（DSH）共用本机语音网关。语音识别、回答生成和合成都在本机运行，支持单独使用朗读功能。
 
-[使用手册](docs/10-run.md) · [工程验收](docs/14-overnight.md) · [任务清单](TODO.md) · [进度表](docs/AI-Sounds-Tasks.xlsx) · [复现命令](docs/13-reproduce.md)
+[使用手册](docs/10-run.md) · [贡献指南](CONTRIBUTING.md) · [工程验收](docs/14-overnight.md) · [任务清单](TODO.md) · [进度表](docs/AI-Sounds-Tasks.xlsx) · [复现命令](docs/13-reproduce.md)
 
 ## 第一次安装
 
@@ -53,7 +53,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -Accep
 - `web/` 提供浏览器工作台，通过 WebRTC 和 Opus 传输音频。识别使用 CPU 上的 Zipformer 和 SenseVoice，话轮检测使用 LiveKit v1-mini，问答使用本地 Qwen2.5 1.5B。
 - `integrations/dsh/` 包含隔离版 DSH 0.4.0-rc.2 适配器和依赖锁文件。既有桌面版 DSH 保持原样。Codex 与 DSH 的调用示例见[命令索引](docs/13-reproduce.md)。
 - `tools/`、`tests/` 和 `templates/` 包含安装、验证工具、自动测试、[30 句固定语料](templates/eval-corpus-30.md)与[双工场景](templates/duplex-cases.json)。
-- `docs/` 和 `research/` 保存[初期方案及调研索引](docs/00-original-plan.md)、[原验收标准](docs/09-development-plan.md)、复现步骤与脱敏结果。
+- `docs/` 和 `research/` 保存现行手册、验收记录与脱敏结果；早期设计方案与原验收标准已归档至 [docs/archive/](docs/archive/README.md)（含[初期方案](docs/archive/00-original-plan.md)与[原验收标准](docs/archive/09-development-plan.md)）。
 
 ## 运行自动测试
 
@@ -69,3 +69,11 @@ $env:PYTHONUTF8 = '1'
 ```
 
 更多静态检查和批次复核见[复现命令](docs/13-reproduce.md)。历史批次重算需要原机私有目录，提交代码前请检查暂存区，避免提交音频、权重、凭据和个人配置。
+
+## 许可证说明
+
+本仓库自有代码与文档采用 [Apache-2.0 许可证](LICENSE)。**该许可证不覆盖下载的第三方运行组件与模型权重**：
+
+- `Breeze-TTS-2` 权重受 [BreezeBlue Research and Non-Commercial License](https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE) 约束（仅限研究与非商业用途）；
+- `Breeze-TTS-2.cpp`、`Qwen2.5-1.5B-Instruct`、`sherpa-onnx`、`llama.cpp` 等均按各自上游许可证使用；
+- 私有音色文件与参考音频不随仓库分发，使用者须自行确保音色素材合法授权。

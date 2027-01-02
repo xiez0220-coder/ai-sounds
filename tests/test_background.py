@@ -482,3 +482,23 @@ async def test_old_generation_error_cannot_clear_new_audio(local_session, monkey
     events = drain(s)
     assert [e["type"] for e in events] == ["interrupted", "idle", "released"]
     assert events[-1]["turn_id"] == 2 and events[-1]["request_id"] == tickets[2]
+
+
+async def test_job_budget_begins_on_first_worker_poll(local_session, monkeypatch):
+    from aisounds import jobs
+
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr(jobs, "time", SimpleNamespace(perf_counter=lambda: clock.now))
+
+    async def work(report):
+        report(10)
+        clock.now += 2
+        report(90)
+        return "late"
+
+    session = local_session({"project": work})
+    job = session.jobs.submit("delayed", "project", timeout=1)
+    # Run between the supervisor starting and the worker being polled.
+    asyncio.get_running_loop().call_soon(setattr, clock, "now", 5.0)
+    await asyncio.wait_for(job.task, 1)
+    assert job.state == "timeout" and job.progress == 10

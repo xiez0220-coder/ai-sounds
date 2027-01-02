@@ -1,11 +1,11 @@
 # AI Sounds 初期路线与技术调研
 
-以下保留 2026-12-31 的选型背景、估时与来源索引。旧硬件、显存预算、候选引擎和社区命令以当时的调研记录为准。当前安装、运行和验收结果见[项目首页](../README.md)。例如，现用版本由网关管理空闲卸载。
+以下保留 2026-12-31 的选型背景、估时与来源索引。旧硬件、显存预算、候选引擎和社区命令以当时的调研记录为准。当前安装、运行和验收结果见[项目首页](../../README.md)。例如，现用版本由网关管理空闲卸载。
 
-**开发入口**　[可行性评估（12-31 重评）](08-feasibility.md) · [开发规划与验收](09-development-plan.md) · [待办表（27 项 / 83h）](../TODO.md) · [Excel 进度表](AI-Sounds-Tasks.xlsx) · [2026 TTS 16 模型横向调研](../research/tts-landscape-hewkick-2026.md)
+**开发入口**　[可行性评估（12-31 重评）](08-feasibility.md) · [开发规划与验收](09-development-plan.md) · [待办表（27 项 / 83h）](../../TODO.md) · [Excel 进度表](../AI-Sounds-Tasks.xlsx) · [2026 TTS 16 模型横向调研](../../research/tts-landscape-hewkick-2026.md)
 
 > **2026-12-31 重评更新**：结合 16 个主流 TTS 模型横向对比与“少造轮子”原则，一期首选落地引擎由 `GPT-SoVITS v2ProPlus` 调整为预编译纯 C++ 的 **`Breeze-TTS-2.cpp`（v0.1.7 Windows Vulkan，默认主测 `Q6_K`，按需对照 `Q8_0` / 保底 `Q4_K`）**，**首批三句试听从 14 小时压至 5 小时（A01–B03），一期净工时从 58 小时压至 29 小时**。同系多语种/特殊音色核心备选升级为 **`GPT-SoVITS v5`（`turbo`/`dev`，代码 MIT，权重许可须启用前另核）**。
-> [Excel 进度表](AI-Sounds-Tasks.xlsx) 与 [30 句固定评测语料](../templates/eval-corpus-30.md) 已同步更新为 2026-12-31 重评基线（27 项主线 / 83h + 6 项可选 / 35h）。
+> [Excel 进度表](../AI-Sounds-Tasks.xlsx) 与 [30 句固定评测语料](../../templates/eval-corpus-30.md) 已同步更新为 2026-12-31 重评基线（27 项主线 / 83h + 6 项可选 / 35h）。
 
 面向多 Agent 的本地多引擎音色与分阶段语音底座
 
@@ -28,7 +28,7 @@
 | 共享服务与接入层 | 第一阶段 | 最薄本机鉴权网关 + JSON CLI + 宿主适配器 | 复用 `breeze-server` 推理与队列，仅补令牌校验、白名单 `voice_id`、管理路由隔离；借鉴 `HachiMic` CLI [S-15] 与 `jingjing-voice-plugins` 三端适配思路（后者无 LICENSE，不复制代码） [S-20] |
 | 全双工前台 | **第二阶段** | LiveKit Agents（Pipecat 为备选）级联式语音管线 | 本地 VAD + CPU 中文话轮 `v1-mini` + 增量 STT + 流式 LLM 直喂 `breeze-server` WebSocket + 真打断 [S-06][S-22] |
 | 对话/推理大脑 | **第二阶段** | 可替换 Agent/LLM 后端（DeepSeek API 流式 + 异步只读后台工具 DSH/AstrBot 等） | 不把任一 Agent 的回合式循环放进毫秒级语音环 |
-| 音色来源 | 第一阶段前置 | 私有自用与公开仓库物理隔离；测试可用 HachiMic 授权样本或 Breeze Voice Design 捏声，未来公开前按 [授权表](../templates/voice-source-checklist.md) 清查 | 私有音频、`.breeze` 与权重均放 `D:\AI-Sounds-Private` / `D:\AI-Sounds-Runtime` |
+| 音色来源 | 第一阶段前置 | 私有自用与公开仓库物理隔离；测试可用 HachiMic 授权样本或 Breeze Voice Design 捏声，未来公开前按 [授权表](../../templates/voice-source-checklist.md) 清查 | 私有音频、`.breeze` 与权重均放 `D:\AI-Sounds-Private` / `D:\AI-Sounds-Runtime` |
 
 ### 2026-12-31 调研结论与旧硬件记录
 
@@ -46,7 +46,7 @@
 |---|---|
 | [docs/08-feasibility.md](08-feasibility.md) | **最新可行性评估（12-31 重评）**：本机复核、16 模型筛选、`Breeze-TTS-2.cpp` 上游核验与三大闸门 |
 | [docs/09-development-plan.md](09-development-plan.md) | **最新开发规划与验收（12-31 重评）**：83 小时两阶段排期、薄网关接口、双端演示与量化验收口径 |
-| [TODO.md](../TODO.md) | 主线 27 项和可选 6 项的状态与验收要求 |
+| [TODO.md](../../TODO.md) | 主线 27 项和可选 6 项的状态与验收要求 |
 | [docs/01-route.md](01-route.md) | 两阶段架构、少造轮子原则与一期为二期预留的 4 项约定 |
 | [docs/02-gpt-sovits-v2proplus.md](02-gpt-sovits-v2proplus.md) | GPT-SoVITS v2ProPlus 历史调研归档（新评估请优先参考 v5） |
 | [docs/03-full-duplex.md](03-full-duplex.md) | 第二阶段全双工原理、三种实现路线、LiveKit/Pipecat 与指标 |
@@ -57,20 +57,20 @@
 
 ## 调研记录
 
-- [research/tts-landscape-hewkick-2026.md](../research/tts-landscape-hewkick-2026.md) — 2026 主流 16 个 TTS 模型横向调研（Hewkick 合集与上游仓库核验）
-- [research/hachimic-video-BV1AfUszSEzB.md](../research/hachimic-video-BV1AfUszSEzB.md) — 哈基米开源声音视频、`HachiMic` 与 `qwen3-tts-turbo` 调研记录
-- [research/jingjing-voice-BV1Uh2wzXEVF.md](../research/jingjing-voice-BV1Uh2wzXEVF.md) — 鲸鱼娘声音模型（`jingjing-voice`）与 Antigravity/Codex/DSH 三端插件调研记录
-- [research/full-duplex-video-BV1WJyezYEhN.md](../research/full-duplex-video-BV1WJyezYEhN.md) — 全双工科普视频笔记
-- [research/dafeiyu-debut-video-BV1EZSsz5Ezg.md](../research/dafeiyu-debut-video-BV1EZSsz5Ezg.md) — “大肥鱼出道”视频与贝壳 TTS 唱歌彩蛋调研
-- [research/astrbot-feiyu-voice.md](../research/astrbot-feiyu-voice.md) — 肥鱼本地声音服务仓库调研
-- [research/dsh-read-aloud-and-tts.md](../research/dsh-read-aloud-and-tts.md) — DSH 的 TTS 插件与实测记录
-- [research/hardware-snapshot.md](../research/hardware-snapshot.md) — 本机硬件与依赖快照
+- [research/tts-landscape-hewkick-2026.md](../../research/tts-landscape-hewkick-2026.md) — 2026 主流 16 个 TTS 模型横向调研（Hewkick 合集与上游仓库核验）
+- [research/hachimic-video-BV1AfUszSEzB.md](../../research/hachimic-video-BV1AfUszSEzB.md) — 哈基米开源声音视频、`HachiMic` 与 `qwen3-tts-turbo` 调研记录
+- [research/jingjing-voice-BV1Uh2wzXEVF.md](../../research/jingjing-voice-BV1Uh2wzXEVF.md) — 鲸鱼娘声音模型（`jingjing-voice`）与 Antigravity/Codex/DSH 三端插件调研记录
+- [research/full-duplex-video-BV1WJyezYEhN.md](../../research/full-duplex-video-BV1WJyezYEhN.md) — 全双工科普视频笔记
+- [research/dafeiyu-debut-video-BV1EZSsz5Ezg.md](../../research/dafeiyu-debut-video-BV1EZSsz5Ezg.md) — “大肥鱼出道”视频与贝壳 TTS 唱歌彩蛋调研
+- [research/astrbot-feiyu-voice.md](../../research/astrbot-feiyu-voice.md) — 肥鱼本地声音服务仓库调研
+- [research/dsh-read-aloud-and-tts.md](../../research/dsh-read-aloud-and-tts.md) — DSH 的 TTS 插件与实测记录
+- [research/hardware-snapshot.md](../../research/hardware-snapshot.md) — 本机硬件与依赖快照
 
 ## 模板
 
-- [templates/eval-corpus-30.md](../templates/eval-corpus-30.md) — B05 / X01 冻结的 30 句固定评测语料、预期读法与去标签主观评分表
-- [templates/voice-source-checklist.md](../templates/voice-source-checklist.md) — 选定音色前的来源/授权/质量检查表
-- [templates/experiment-log.md](../templates/experiment-log.md) — 每次部署、基准、延迟测试的记录模板
+- [templates/eval-corpus-30.md](../../templates/eval-corpus-30.md) — B05 / X01 冻结的 30 句固定评测语料、预期读法与去标签主观评分表
+- [templates/voice-source-checklist.md](../../templates/voice-source-checklist.md) — 选定音色前的来源/授权/质量检查表
+- [templates/experiment-log.md](../../templates/experiment-log.md) — 每次部署、基准、延迟测试的记录模板
 
 ## 明确不做 / 暂缓
 

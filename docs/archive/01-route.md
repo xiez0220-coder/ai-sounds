@@ -4,7 +4,7 @@
 
 ## 选择
 
-基于 2026 主流 16 个 TTS 模型的横向对比（[tts-landscape-hewkick-2026.md](../research/tts-landscape-hewkick-2026.md)）与最新本机可行性重评（[08-feasibility.md](08-feasibility.md)），本项目采用**两阶段渐进 + 可插拔引擎路线**：
+基于 2026 主流 16 个 TTS 模型的横向对比（[tts-landscape-hewkick-2026.md](../../research/tts-landscape-hewkick-2026.md)）与最新本机可行性重评（[08-feasibility.md](08-feasibility.md)），本项目采用**两阶段渐进 + 可插拔引擎路线**：
 
 - **第一阶段（Phase 1 · 不要求全双工，净工时 29h）**：**首选复用 `Breeze-TTS-2.cpp`（v0.1.7 Windows x64 Vulkan，默认主测 `Q6_K`，按需对照 `Q8_0` / 保底 `Q4_K`） + 私有/公开隔离管理的音色资产 + 最薄的本机鉴权网关与 JSON CLI + 多 Agent 双端验收**；同系多语种与特殊音色核心备选升级为 **`GPT-SoVITS v5`（`turbo`/`dev`，代码 MIT，启用前须单独核对预训练权重与第三方组件许可）**（不再从旧版 `v2ProPlus` 起步）。
 - **第二阶段（Phase 2 · 叠加全双工，净工时 54h）**：在第一阶段语音底座之上，接入 **LiveKit Agents / Pipecat 级联式全双工语音前台 + 可替换后台 Agent 慢脑（DeepSeek、DSH、AstrBot 等）**，流式 TTS 直接对接 `breeze-server` WebSocket（增量 `text` + `cancel`）。
@@ -66,7 +66,7 @@
 
 ## 阶段与验收口径
 
-详见 [08-feasibility.md](08-feasibility.md)、[09-development-plan.md](09-development-plan.md) 与 [TODO.md](../TODO.md)：
+详见 [08-feasibility.md](08-feasibility.md)、[09-development-plan.md](09-development-plan.md) 与 [TODO.md](../../TODO.md)：
 
 | 阶段 | 任务范围 | 净工时 | 关键闸门 / 验收 |
 |---|---|---:|---|

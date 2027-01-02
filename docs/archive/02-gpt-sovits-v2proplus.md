@@ -74,7 +74,7 @@ WebUI 微调流程（README）：
 - 目标音色先准备 **1–10 分钟**：官方最低约 1 分钟；数据越多、越干净，通常在相似度和稳定性上更好，但先小步验证。
 - 单人、干净、无背景音乐/混响/明显剪辑；用 WebUI 的 UVR5、切片、降噪与 ASR 预处理。
 - 先做 5 秒 zero-shot 确认音色和流程，再决定是否值得微调。
-- 记录每次用的数据、参考音、版本、显存峰值与随机种子，见 [experiment-log 模板](../templates/experiment-log.md)。
+- 记录每次用的数据、参考音、版本、显存峰值与随机种子，见 [experiment-log 模板](../../templates/experiment-log.md)。
 
 ## 五、v2ProPlus 在本机的可行性判断
 
@@ -93,7 +93,7 @@ WebUI 微调流程（README）：
 
 ## 七、下一步操作清单
 
-1. 选目标音色并填 [voice-source-checklist](../templates/voice-source-checklist.md)。
+1. 选目标音色并填 [voice-source-checklist](../../templates/voice-source-checklist.md)。
 2. 装 Python/CUDA 环境、GPT-SoVITS v2ProPlus、权重和 FFmpeg。
 3. 跑 5 秒参考音 zero-shot，保存试听 WAV。
 4. 准备 1–10 分钟数据，WebUI 切片/ASR/校对。

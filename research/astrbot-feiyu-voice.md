@@ -2,7 +2,7 @@
 
 - 仓库：https://github.com/Esmerubphire/astrbot_plugin_feiyu_voice
 - 调研日期：2026-12-30
-- 引用编号：[S-05](../docs/06-sources.md)
+- 引用编号：[S-05](../docs/archive/06-sources.md)
 - 仓库概况（资料日期）：公开仓库，约 255 stars / 18 forks；创建于 2026-10-25，最近 push 2026-11-03；GitHub license 显示 Other/NOASSERTION。
 
 ## 定位

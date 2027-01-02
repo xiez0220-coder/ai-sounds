@@ -3,13 +3,13 @@
 - 主视频：《MOSS-TTS-2.0 评测：斩杀线来了你们聊，迈向性价比的帕累托前沿》（BVID：`BV1veSJzsEmS`，2026-12-27）
 - 所属合集：B 站 UP 主 **Hewkick**（mid: `105344359`）《TTS 测评》（Season ID：`8144548`，共 16 期，2026-05 至 2026-12）
 - 调研日期：2026-12-30
-- 引用编号：[S-21][S-22](../docs/06-sources.md)
+- 引用编号：[S-21][S-22](../docs/archive/06-sources.md)
 
 ## 访问范围与口径说明
 
 - 本次通过 B 站公开 API 拉取了合集全部 16 期视频的元数据、简介与置顶总结，未拉取 B 站音轨（主观听感结论均归属 UP 主评测口径，不替代本机盲听）。
 - 对其中具备本地 8GB 显卡运行潜力的候选模型，进一步通过 GitHub API 核验了仓库许可、架构特性与官方 README 数据。
-- 本机硬件约束以 [docs/08-feasibility.md](../docs/08-feasibility.md) 的最新实测快照为准：**RTX 5060 Laptop 8151 MiB（空闲约 5989 MiB，留 1024 MiB 余量后新增显存预算约 4965 MiB）、系统内存 15.8 GiB（空闲约 5.2 GiB）、Windows 11 x64 原生**。以下所有速度与显存数据均属上游/评测参考，**不作为本项目验收依据**，正式采用前须走本机 B04–B06 实测流程。
+- 本机硬件约束以 [docs/08-feasibility.md](../docs/archive/08-feasibility.md) 的最新实测快照为准：**RTX 5060 Laptop 8151 MiB（空闲约 5989 MiB，留 1024 MiB 余量后新增显存预算约 4965 MiB）、系统内存 15.8 GiB（空闲约 5.2 GiB）、Windows 11 x64 原生**。以下所有速度与显存数据均属上游/评测参考，**不作为本项目验收依据**，正式采用前须走本机 B04–B06 实测流程。
 
 ---
 
@@ -61,7 +61,7 @@
 
 ## 三、对当前开发节奏（08-feasibility / 09-development-plan）的衔接建议
 
-遵循 [docs/08-feasibility.md](../docs/08-feasibility.md) **“备选技术不并行铺开、先用 14 小时跑通 A01–B04”** 的原则：
+遵循 [docs/08-feasibility.md](../docs/archive/08-feasibility.md) **“备选技术不并行铺开、先用 14 小时跑通 A01–B04”** 的原则：
 
 1. **主线不中途改道**：先按既定计划完成 A01–B04/B06（锁定 `GPT-SoVITS v2ProPlus` 基线），拿到本机第一手实测数据，避免未开工先陷入多模型安装泥潭。
 2. **有序触发的备选升级路径**：
