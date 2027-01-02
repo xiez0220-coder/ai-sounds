@@ -14,10 +14,10 @@ import aiohttp
 from aiohttp import web
 
 from .brain import Timeline, speak_answer, stream_answer
-from .engines import Engine
 from .gateway import socket_protocol
 from .jobs import Ledger
 from .listening import Listener, LocalSpeech, even_ms
+from .llm import create_llm
 from .paths import VOICE
 from .rtc import BrowserPeer
 from .security import Problem, exact, voice_id
@@ -29,12 +29,19 @@ from .voices import DEFAULT_STYLE, cfg_value, style_spec
 class Front:
     def __init__(self, gateway):
         self.gateway = gateway
-        self.llm = Engine("llm", gateway.tag, idle_seconds=gateway.idle)
+        self.llm = create_llm(gateway.tag, gateway.idle, getattr(gateway, "llm_config", None))
         self.models = None
         self.current = None
         self.load_lock = asyncio.Lock()
         self.model_task = None
         self.closing = False
+
+    async def prepare_llm(self, config):
+        if self.current is not None:
+            raise Problem(409, "session_in_use")
+        replacement = create_llm(self.gateway.tag, self.gateway.idle, config)
+        await self.llm.stop()
+        return replacement
 
     async def speech(self):
         async with self.load_lock:
@@ -101,7 +108,7 @@ class Front:
                     task.result().turn.close()
 
     async def handle(self, request):
-        if self.current or self.closing:
+        if self.current or self.closing or self.gateway.config_lock.locked():
             raise Problem(409, "session_in_use")
         ws = web.WebSocketResponse(
             protocols=socket_protocol(request),

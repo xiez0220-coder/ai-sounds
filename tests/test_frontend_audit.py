@@ -160,7 +160,12 @@ def test_recompute_waveform_metrics_without_playback():
         audit._audio(Folder(), row, 1)
 
 
-def test_e01_current_source_and_recorded_pair(monkeypatch):
+@pytest.mark.parametrize("external", [False, True])
+def test_e01_current_source_and_recorded_pair(monkeypatch, external):
+    from aisounds import llm
+
+    if external:
+        llm.save_config(llm.LLMConfig(provider="openai", model="fixture", base_url="https://example.org"))
     samples = [
         {
             "elapsed": n,
@@ -178,6 +183,7 @@ def test_e01_current_source_and_recorded_pair(monkeypatch):
     monkeypatch.setattr(audit, "_diagnostic_server", lambda: None)
     report = audit._components()
     assert report["local_peer_samples"] == 2 and report["external_ice_servers"] is False
+    assert report["dialogue_model"] == ("external" if external else "local")
     samples[0]["server"]["local_only"] = False
     with pytest.raises(audit.Gap, match="rtc_path_not_confirmed"):
         audit._loopback()

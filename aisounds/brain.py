@@ -23,21 +23,48 @@ SYSTEM = (
 )
 
 
+async def events(content):
+    """aiohttp iterates physical lines. Bound the accumulated event independently."""
+    data = []
+    size = 0
+    async for raw in content:
+        line = raw.rstrip(b"\r\n")
+        size += len(raw)
+        if size > 65536:
+            raise up.EngineError("llm_event_limit")
+        if line.startswith(b"data:"):
+            data.append(line[5:].removeprefix(b" "))
+        elif line.startswith(b"event:") and line[6:].strip() == b"error":
+            raise up.EngineError("llm_request_failed")
+        # Also accept sources yielding complete records without line delimiters.
+        if not line or not raw.endswith((b"\r", b"\n")):
+            if data:
+                value = b"\n".join(data).strip()
+                if value:
+                    yield value
+            data.clear()
+            size = 0
+
+
 async def stream_answer(http, engine, text, history=(), maximum=160, *, warmup=False):
     """Reserve room for longer replies and never accept a capped fragment as done."""
+    tokens_limit = maximum if (warmup or maximum != 160) else getattr(engine, "max_tokens", maximum)
     payload = {
-        "model": "local",
+        "model": getattr(engine, "model", "local"),
         "messages": [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": getattr(engine, "system_prompt", "") or SYSTEM},
             *history[-6:],
             {"role": "user", "content": text},
         ],
-        "temperature": 0.2,
+        "temperature": getattr(engine, "temperature", 0.2),
         "top_p": 0.85,
-        "max_tokens": maximum,
+        "max_tokens": tokens_limit,
         "stream": True,
-        "seed": 2027,
     }
+    if getattr(engine, "send_seed", True):
+        payload["seed"] = 2027
+    url = getattr(engine, "completions_url", None) or (engine.http + "/v1/chat/completions")
+    timeout = getattr(engine, "timeout", None) or aiohttp.ClientTimeout(total=24, sock_read=8)
     async with AsyncExitStack() as resources:
         # This local generation endpoint has no tools or side effects. Start a
         # fresh transport for each turn. A peer may drop an idle connection
@@ -46,35 +73,49 @@ async def stream_answer(http, engine, text, history=(), maximum=160, *, warmup=F
             try:
                 r = await resources.enter_async_context(
                     http.post(
-                        engine.http + "/v1/chat/completions",
+                        url,
                         json=payload,
                         headers={**engine.headers, "Connection": "close"},
                         allow_redirects=False,
-                        timeout=aiohttp.ClientTimeout(total=24, sock_read=8),
+                        timeout=timeout,
                     )
                 )
                 break
             except (aiohttp.ServerDisconnectedError, aiohttp.ClientConnectionResetError):
-                if attempt:
+                if attempt or not getattr(engine, "retry_post", True):
                     raise
                 await asyncio.sleep(0.035)
         if r.status != 200:
             raise up.EngineError("llm_request_failed")
         complete = False
         finish = None
-        async for raw in r.content:
-            if not raw.startswith(b"data:"):
-                continue
-            raw = raw[5:].strip()
+        async for raw in events(r.content):
             if raw == b"[DONE]":
                 complete = True
                 break
-            packet = json.loads(raw)
-            if not packet.get("choices"):
+            try:
+                packet = json.loads(raw)
+            except (ValueError, RecursionError):
+                raise up.EngineError("llm_invalid_event") from None
+            if not isinstance(packet, dict) or "error" in packet:
+                raise up.EngineError("llm_request_failed")
+            choices = packet.get("choices")
+            if choices == [] and isinstance(packet.get("usage"), dict):
                 continue
-            choice = packet["choices"][0]
-            finish = choice.get("finish_reason") or finish
-            part = choice.get("delta", {}).get("content")
+            if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+                raise up.EngineError("llm_invalid_event")
+            choice = choices[0]
+            reason = choice.get("finish_reason")
+            if reason is not None:
+                if not isinstance(reason, str) or not reason or (finish and finish != reason):
+                    raise up.EngineError("llm_invalid_event")
+                finish = reason
+            elif "delta" not in choice:
+                raise up.EngineError("llm_invalid_event")
+            delta = choice.get("delta", {})
+            if not isinstance(delta, dict) or not isinstance(delta.get("content", ""), str):
+                raise up.EngineError("llm_invalid_event")
+            part = delta.get("content")
             if part:
                 yield part
         if not complete:

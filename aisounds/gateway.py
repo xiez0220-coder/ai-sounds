@@ -11,6 +11,7 @@ import aiohttp
 from aiohttp import web
 
 from . import __version__
+from . import llm as llm_mod
 from . import upstream as up
 from .broker import Broker
 from .engines import Engine
@@ -30,6 +31,16 @@ STATIC = {
     "/verify.js": "verify.js",
     "/mark.svg": "mark.svg",
 }
+LLM_FIELDS = (
+    "provider",
+    "base_url",
+    "model",
+    "api_key",
+    "system_prompt",
+    "temperature",
+    "max_tokens",
+    "timeout_s",
+)
 # A whole 500-character request can arrive one character at a time, even
 # with a flush after each fragment. Bound extra instructions and empty frames.
 STREAM_CHARS = 500
@@ -76,6 +87,9 @@ class Gateway:
         self.phase = phase
         self.loop_task = None
         self.http = self.broker = self.front = None
+        self.llm_config = None
+        self.config_lock = asyncio.Lock()
+        self.config_version = 0
         self.sockets = set()
         self.errors = LOGS / (tag + "-errors.jsonl")
 
@@ -83,6 +97,13 @@ class Gateway:
         client = request[CLIENT]
         if client != "studio" and not client.startswith("web-"):
             raise Problem(403, "forbidden")
+
+    def _llm_config(self):
+        cfg = getattr(self, "llm_config", None)
+        if cfg is None:
+            cfg = llm_mod.load_config()
+            self.llm_config = cfg
+        return cfg
 
     def _voice_snapshot(self):
         catalog = self.broker.engine.voices
@@ -191,6 +212,13 @@ class Gateway:
             "instance_starts": b.engine.starts,
             "cloud_fallback": False,
         }
+        if self.front is not None:
+            cfg = self._llm_config()
+            payload["llm"] = {
+                "provider": cfg.provider,
+                "model": getattr(self.front.llm, "display_name", llm_mod.LOCAL_MODEL_NAME),
+                "local": bool(getattr(self.front.llm, "is_local", True)),
+            }
         return web.json_response(payload)
 
     async def voices(self, request):
@@ -207,6 +235,44 @@ class Gateway:
                 "default_style": DEFAULT_STYLE,
             }
         )
+
+    def public_llm(self):
+        return web.json_response(
+            dict(
+                llm_mod.public_config(self._llm_config(), self.front.llm if self.front else None),
+                version=self.config_version,
+                managed_fields=sorted(llm_mod.managed_fields()),
+            )
+        )
+
+    async def get_llm(self, request):
+        self._require_studio_or_web(request)
+        return self.public_llm()
+
+    async def set_llm(self, request):
+        self._require_studio_or_web(request)
+        data = await body(request, (*LLM_FIELDS, "version"))
+        async with self.config_lock:
+            if data.pop("version", self.config_version) != self.config_version:
+                raise Problem(409, "config_changed")
+            persisted, cfg = llm_mod.candidate(data)
+            if self.front is not None:
+                replacement = await self.front.prepare_llm(cfg)
+            # No await in the commit. On failure the old engine can be started again.
+            llm_mod.save_config(persisted)
+            if self.front is not None:
+                self.front.llm = replacement
+            self.llm_config = cfg
+            self.config_version += 1
+            return self.public_llm()
+
+    async def test_llm(self, request):
+        self._require_studio_or_web(request)
+        data = await body(request, LLM_FIELDS)
+        async with self.config_lock:
+            _, candidate = llm_mod.candidate(data)
+        result = await llm_mod.test_llm(self.http, candidate, self.front.llm if self.front else None)
+        return web.json_response(result)
 
     async def cancel(self, request):
         data = await body(request, ["request_id"])
@@ -439,6 +505,7 @@ class Gateway:
 
     async def ready(self, app):
         self.http = aiohttp.ClientSession(trust_env=False)
+        self.llm_config = llm_mod.load_config()
         self.broker = Broker(self.http, Engine(log_tag=self.tag, idle_seconds=self.idle))
         self.broker.engine.voices = await asyncio.to_thread(snapshot)
         if self.phase == 2:
@@ -483,4 +550,7 @@ class Gateway:
             app.router.add_get("/v1/" + route, getattr(self, route))
         for route in ("speak", "cancel", "invite", "exchange"):
             app.router.add_post("/v1/" + route, getattr(self, route))
+        app.router.add_get("/v1/llm", self.get_llm)
+        app.router.add_post("/v1/llm", self.set_llm)
+        app.router.add_post("/v1/llm/test", self.test_llm)
         return app
