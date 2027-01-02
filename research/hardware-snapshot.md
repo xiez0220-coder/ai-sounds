@@ -1,7 +1,7 @@
 # 硬件与依赖快照
 
 - 记录日期：2026-12-30（Asia/Shanghai）
-- 引用编号：[S-13](../docs/06-sources.md)
+- 引用编号：[S-13](../docs/archive/06-sources.md)
 - 来源：本机 PowerShell/WMI、`nvidia-smi`、`wsl --list --verbose`、`Get-Command` 输出
 
 ## 硬件

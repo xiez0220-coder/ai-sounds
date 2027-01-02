@@ -1,0 +1,50 @@
+name: 功能建议
+description: 提出新功能、客户端集成或体验改进想法
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: 需求类别
+      options:
+        - 推理引擎与音色能力
+        - 全双工语音对话与声学处理
+        - Agent / MCP / DSH 集成
+        - 工具链、脚本与自动化
+        - 文档与使用体验
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 使用场景与痛点
+      description: 请说明你希望解决什么问题，或当前的局限在哪里。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 描述你期望的交互方式、命令参数或接口形态。
+    validations:
+      required: true
+
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: 本地化、资源与隐私考量
+      description: 该能力是否引入联网需求、新增模型权重/显存开销，或影响纯本地边界？
+      placeholder: 例如：纯本机离线，无额外显存占用 / 需新增可选引擎权重（许可证为 ...）
+    validations:
+      required: false
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 补充参考或备选方案
+      description: 如有相关文档、上游 issue 或备选思路，请一并列出。
+    validations:
+      required: false

@@ -9,7 +9,7 @@
   - https://github.com/Hajimi0721owo/HachiMic（Apache-2.0；资料日期约 440 stars / 13 forks）
   - https://github.com/Hajimi0721owo/qwen3-tts-turbo（Apache-2.0；资料日期约 23 stars / 1 fork）
 - 调研日期：2026-12-30
-- 引用编号：[S-14][S-15][S-16][S-17](../docs/06-sources.md)
+- 引用编号：[S-14][S-15][S-16][S-17](../docs/archive/06-sources.md)
 
 ## 访问范围说明
 

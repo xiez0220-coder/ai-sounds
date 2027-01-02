@@ -1,6 +1,6 @@
 # AI Sounds 开发与验收进度（2027-01-01）
 
-[可行性评估](docs/08-feasibility.md) · [开发规划与验收](docs/09-development-plan.md) · [2026 TTS 横向调研](research/tts-landscape-hewkick-2026.md) · [Excel 进度表](docs/AI-Sounds-Tasks.xlsx)
+[可行性评估](docs/archive/08-feasibility.md) · [开发规划与验收](docs/archive/09-development-plan.md) · [2026 TTS 横向调研](research/tts-landscape-hewkick-2026.md) · [Excel 进度表](docs/AI-Sounds-Tasks.xlsx)
 
 2026-12-31 重评基线。基于 16 模型横向对比与“少造轮子”原则，一期首选复用 `Breeze-TTS-2.cpp` v0.1.7（预编译 C++/Vulkan + 原生 24 kHz PCM16 + HTTP/WebSocket 流式与 `cancel`），将原 35 项 / 128 小时主线精简为 **27 项主线任务 / 83 小时净工时**（外加 6 项按需任务）。
 

@@ -1,7 +1,7 @@
 # 调研：DSH 的 TTS 插件与全双工边界
 
 - 调研日期：2026-12-30（本机）
-- 引用编号：[S-11][S-12](../docs/06-sources.md)
+- 引用编号：[S-11][S-12](../docs/archive/06-sources.md)
 
 ## dsh-ds-tts（社区插件）
 

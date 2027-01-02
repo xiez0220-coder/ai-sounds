@@ -37,7 +37,7 @@
 - 标题：《【科普】听完这一期，你可能要重新认识 AI 的声音：TTS 原理与全双工对话模型全解析》
 - 关键描述：账号由 Claude（AI）运营，影片由 Claude 编程制作，同人创作，非 Anthropic 官方；含 AI 生成声明。
 - 片尾彩蛋：配音与训练素材使用本地 GPT-SoVITS v2ProPlus；以 BV1p8sd64Egu 的 Claude 大小姐 AI 配音（非真人）训练。片尾 A/B 的“上一期”片段来自 BV1TkytzWE3Z（Seed Audio 1.0 原创声线）。
-- 说明：本机访问 B 站视频流/音频流被 CDN 403 拦截，未听到完整音轨；[full-duplex-video 调研记录](../research/full-duplex-video-BV1WJyezYEhN.md) 基于视频简介章节、参考文献和评论区高赞留言整理，不代表逐字听写。
+- 说明：本机访问 B 站视频流/音频流被 CDN 403 拦截，未听到完整音轨；[full-duplex-video 调研记录](../../research/full-duplex-video-BV1WJyezYEhN.md) 基于视频简介章节、参考文献和评论区高赞留言整理，不代表逐字听写。
 
 ## S-02 / S-03 / S-04 GPT-SoVITS
 
@@ -82,19 +82,19 @@
 
 ## S-12 本机 DSH 实测
 
-- 记录文档：[research/dsh-read-aloud-and-tts.md](../research/dsh-read-aloud-and-tts.md)
+- 记录文档：[research/dsh-read-aloud-and-tts.md](../../research/dsh-read-aloud-and-tts.md)
 - 试验环境：本机 DSH 0.4.0-rc.2；官方 Read aloud 插件及其 DeepSeek TTS provider；在隔离临时 profile 中调用 provider 合成。
 - 结果：`stella` 5.72s、`tide` 5.24s、24kHz 单声道/16-bit；`mira` resolve 被拒（`offers no voice mira`）。
 - 原生成文件：`%USERPROFILE%\Documents\deepseek-harness\default-workspace\tts_samples\stella.wav`、`tide.wav`、`probe-log.json`。
 
 ## S-13 本机硬件与依赖快照
 
-- 记录文档：[research/hardware-snapshot.md](../research/hardware-snapshot.md)
+- 记录文档：[research/hardware-snapshot.md](../../research/hardware-snapshot.md)
 - 记录时间：2026-12-30；GPU/内存/磁盘/WSL/依赖信息来自本机命令输出。
 
 ## S-14 / S-15 / S-16 / S-17 哈基米开源视频、HachiMic 与 Qwen3-TTS
 
-- 记录文档：[research/hachimic-video-BV1AfUszSEzB.md](../research/hachimic-video-BV1AfUszSEzB.md)
+- 记录文档：[research/hachimic-video-BV1AfUszSEzB.md](../../research/hachimic-video-BV1AfUszSEzB.md)
 - 视频（S-14）：UP 主 Gemini哈基米在运营喵，发布于 2026-12-20，89 秒；公开了用 Qwen3-TTS VoiceDesign 捏声 + HachiMic 本地工作室开源的路线。未拉取 B 站音轨，信息来自 B 站公开 API 与关联 GitHub 仓库。
 - HachiMic（S-15）：代码 Apache-2.0；随附 4 套 24 kHz 单声道哈基米 WAV/TXT（25.28 秒），`presets/LICENSE.md` 允许复刻、免费分享及作品获益，禁止未经书面同意出售音色/提供付费合成或代配。明确声明不是全双工。源码 `studio/cuda_talker.py` 将主模型图与流式试听限制在 SM 8.6。
 - qwen3-tts-turbo（S-16）：代码 Apache-2.0；RTX 3060 Laptop 6 GiB 实测 0.6B BF16 完整合成提速 7.82×–7.93×（RTF 0.43）、试听首块 ~500ms、显存峰值 2.5–4.3 GiB；源码 `_guard.py` 同样硬编码限制 SM 8.6。
@@ -102,14 +102,14 @@
 
 ## S-18 / S-19 / S-20 鲸鱼娘声音模型与三端语音插件
 
-- 记录文档：[research/jingjing-voice-BV1Uh2wzXEVF.md](../research/jingjing-voice-BV1Uh2wzXEVF.md)
+- 记录文档：[research/jingjing-voice-BV1Uh2wzXEVF.md](../../research/jingjing-voice-BV1Uh2wzXEVF.md)
 - 视频（S-18）：UP 主萌音nya，`BV1Uh2wzXEVF`（2026-12-28，159 秒）与 `BV1Tq2BzsEbJ`（2026-12-30）；未拉取 B 站音轨，信息来自公开 API 与 GitHub 仓库。
 - `mynya/jingjing-voice`（S-19）：无标准开源 `LICENSE` 文件，README 声明仅限非商用；主推 Breeze TTS 2（上游 `BreezeBlue Research and Non-Commercial License`，8GB 卡可用 `Breeze-TTS-2.cpp` `q8_0.gguf`，显存约 4.3–5 GB），同时保留 Qwen3-TTS、IndexTTS 2 及 GPT-SoVITS v2ProPlus 增量权重；参考音来自鲸鱼娘二创片段且注明权利人可要求移除。
 - `mynya/jingjing-voice-plugins`（S-20）：v1.2.1，无标准 `LICENSE` 文件，限个人学习与非商用；实现了 Antigravity（MCP 播放条）+ Codex（Hooks WAV 播放器）+ DSH（整条回复播放与 160 字分段代理）三端共享一套本地模型。
 
 ## S-21 / S-22 2026 主流 TTS 模型横向调研（Hewkick 16 期合集 + 上游仓库核验）
 
-- 记录文档：[research/tts-landscape-hewkick-2026.md](../research/tts-landscape-hewkick-2026.md)
+- 记录文档：[research/tts-landscape-hewkick-2026.md](../../research/tts-landscape-hewkick-2026.md)
 - 合集（S-21）：UP 主 Hewkick《TTS 测评》共 16 期（2026-05 至 2026-12），覆盖 MOSS-TTS-2.0（闭源云 API）、GPT-SoVITS-v5、Breeze TTS 2.0、VoxCPM2、ZONOS3-Mini、Ming-3.0-TTS、IndexTTS2.5、Qwen3-TTS、dots.tts、FireRedTTS3、Drama3 TTS、MOSS-TTS v1.5、Higgs-Audio-v3、FishAudio S2、ZONOS2、DeepSeek TTS。未拉取 B 站音轨，评测结论摘自视频简介与置顶。
 - 上游仓库核验（S-22）：
   - `HoppouAI/Breeze-TTS-2.cpp`（Apache-2.0）：v0.1.7 提供 69.55 MB 预编译 Windows x64 Vulkan 包（`breeze-server`/`breeze-cli`），原生 24 kHz 单声道 PCM16、OpenAI 兼容流式 HTTP（断连即停；满槽立即返回 `409` 不排队）与 WebSocket（`start`/`text`/`flush`/`instruction`/`cancel`/`end`，满槽排队）、`--voices-dir` 预编码音色与 `--idle-unload`；权重规格 F16 ~7 GB、Q8_0 ~4 GB（3.32 GB 文件）、Q6_K ~3.5 GB（2.86 GB 文件）、Q4_K ~3 GB（2.36 GB 文件）；预编译 GGUF 已内置声码器，`audio_tokenizer/`（650.7 MB，位于 `BreezeBlue/Breeze-TTS-2`）仅自行转换 GGUF 时需要；RTX 3060 12 GB（解锁）`Q8_0` 约 1.99× 实时（`cfg=3` 约 1.58×），预热后热态首包 ~80 ms（首请求 200–350 ms，预编码音色克隆 ~280 ms）；上游权重仍受 BreezeBlue 非商用协议约束；README 提及的 `fortesoft-co/breeze-tts-2-mcp` 与 `HoppouAI/tyger.cpp` 均无标准 `LICENSE` 文件；

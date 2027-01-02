@@ -6,7 +6,7 @@
 - 链接：https://www.bilibili.com/video/BV1EZSsz5Ezg/
 - 时长：126 秒；发布时间：2026-12-24
 - 调研日期：2026-12-30
-- 引用编号：[S-09][S-10](../docs/06-sources.md)
+- 引用编号：[S-09][S-10](../docs/archive/06-sources.md)
 
 ## 调研结论（推断）
 

@@ -69,7 +69,7 @@
 ## 待办
 
 - [ ] 建立本机私有音色数据目录与 `.gitignore` 规则，确保私有/二创音色永不误提交
-- [ ] 选定目标音色（本地测试用 & 未来公开用分开登记），填写 [templates/voice-source-checklist.md](../templates/voice-source-checklist.md)
+- [ ] 选定目标音色（本地测试用 & 未来公开用分开登记），填写 [templates/voice-source-checklist.md](../../templates/voice-source-checklist.md)
 - [ ] 保存许可证或许可邮件/聊天记录的本地副本
 - [ ] 公开前完成最终清查（确认仓库内无第三方二创音色/限非商用权重残留，明确标注 AI 生成声明）
 

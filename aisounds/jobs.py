@@ -142,20 +142,29 @@ class Ledger:
             task.exception()
 
     async def run(self, j, timeout):
-        deadline = time.perf_counter() + timeout
+        started = asyncio.get_running_loop().create_future()
         worker = None
 
-        def report(percent):
-            if time.perf_counter() < deadline:
-                self.update(j, "running", percent)
+        async def execute():
+            # Charge the execution budget from the worker's first poll, so the
+            # supervisor and progress callback agree even after a scheduling stall.
+            deadline = time.perf_counter() + timeout
+            started.set_result(deadline)
+
+            def report(percent):
+                if time.perf_counter() < deadline:
+                    self.update(j, "running", percent)
+
+            return await self.workers[j.name](report)
 
         try:
-            worker = asyncio.create_task(self.workers[j.name](report))
+            worker = asyncio.create_task(execute())
             self.executing.add(worker)
             worker.add_done_callback(self.retired)
             # Keep the deadline in a separate task. A slow tool may catch
             # CancelledError, but cannot postpone sealing the user's job.
-            done, _ = await asyncio.wait({worker}, timeout=timeout)
+            deadline = await started
+            done, _ = await asyncio.wait({worker}, timeout=max(0, deadline - time.perf_counter()))
             if not done or time.perf_counter() >= deadline:
                 raise TimeoutError
             answer = worker.result()

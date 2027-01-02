@@ -11,7 +11,7 @@
   - https://github.com/mynya/jingjing-voice（无标准 `LICENSE` 文件；资料日期约 134 stars / 11 forks）
   - https://github.com/mynya/jingjing-voice-plugins（无标准 `LICENSE` 文件；资料日期 v1.2.1）
 - 调研日期：2026-12-30
-- 引用编号：[S-18][S-19][S-20](../docs/06-sources.md)
+- 引用编号：[S-18][S-19][S-20](../docs/archive/06-sources.md)
 
 ## 访问范围说明
 

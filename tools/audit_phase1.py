@@ -415,7 +415,7 @@ def benchmark(kind):
 
 
 def protocol():
-    review = (REPO / "docs/07-agent-integrations.md").read_text(encoding="utf8")
+    review = (REPO / "docs/archive/07-agent-integrations.md").read_text(encoding="utf8")
     need(
         all(k in review for k in ["HachiMic", "jingjing-voice-plugins", "cancel", "WebSocket", "CLI"]),
         "integration_references",

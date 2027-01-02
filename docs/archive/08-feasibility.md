@@ -1,6 +1,6 @@
 # 08　AI Sounds 可行性评估（2026-12-31 重评版）
 
-2026-12-31　｜　[开发规划](09-development-plan.md) · [任务清单](../TODO.md) · [原始路线](01-route.md) · [2026 TTS 横向调研](../research/tts-landscape-hewkick-2026.md)
+2026-12-31　｜　[开发规划](09-development-plan.md) · [任务清单](../../TODO.md) · [原始路线](01-route.md) · [2026 TTS 横向调研](../../research/tts-landscape-hewkick-2026.md)
 
 **重评结论：建议启动一期，首选落地引擎由 `GPT-SoVITS v2ProPlus` 调整为 `Breeze-TTS-2.cpp`（v0.1.7 Windows x64 Vulkan），默认主测量化档设为 `Q6_K`（留出更稳的显存余量；`Q8_0` 仅作质量上限对照，`Q4_K` 作降档保底），第一笔投入从 14 小时压缩至 5 小时（A01–B03 三句试听 + 显存/首包实测）。**
 
@@ -40,7 +40,7 @@
 1. **零依赖预编译发布**：提供 `breeze-tts-2-v0.1.7-windows-x64-vulkan.zip`（69.55 MB），内置 `breeze-cli`、`breeze-server`、`breeze-convert`、`breeze-quantize`。另需从 Hugging Face [HoppouAI/Breeze-TTS-2.cpp](https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp) 下载 GGUF 权重：**B01 默认先只下载 `breeze-tts-2-q6_k.gguf`（2.86 GB）**。预编译 GGUF 已内置声码器（上游 `docs/models.md`：转换器把 `audio_tokenizer/` 烘焙进 GGUF，各量化档声码器逐位一致），**无需另下 `audio_tokenizer/`**——它只在自行从 [BreezeBlue/Breeze-TTS-2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) 底模转换时才需要（该目录也不在 HoppouAI 仓库中）；仅在 `Q6_K` 质量不够时按需加下 `Q8_0`（3.3 GB）做上限对照，或显存不足时下 `Q4_K`（2.4 GB），避免一次拉全三档（约 8.6 GB）的冗余下载耗时。
 2. **原生 24 kHz 与零重采样**：HTTP 与 WebSocket 均直接输出 **24 kHz 单声道有符号 PCM16 小端（无头）**，与项目服务约定完全一致，省去跨块重采样与切点爆音排查。
 3. **显存与空闲回收友好**：支持 `--lazy`（冷启动不占显存）、`--idle-unload SECONDS`（空闲自动卸载释放 GPU）和 `POST /v1/unload`；若显存仍紧张可从默认 `Q6_K` 降档 `Q4_K`（避免 `-dd` 实验变体，超过 45 秒会发糊），或测试 `--te-cpu`（省 ~1 GB 显存，但加 0.7–1.3s 延迟且不可与 `--parallel` 并用）。
-4. **预编码音色与首包延迟**：用 `--save-voice` 将参考音预编码为 `.breeze` 文件存于 `--voices-dir`（放仓库外私有目录），可省去每次克隆时的参考编码耗时（上游称克隆首包由 ~900 ms 降至 ~280 ms；~80 ms 为预热服务的热态首包）。注意结合 [鲸鱼娘调研](../research/jingjing-voice-BV1Uh2wzXEVF.md) 经验：用 **10 秒多句等响度拼接参考母带** + `cfg_scale=2`（普通日常用 `1.0`）可显著防强情绪变声。
+4. **预编码音色与首包延迟**：用 `--save-voice` 将参考音预编码为 `.breeze` 文件存于 `--voices-dir`（放仓库外私有目录），可省去每次克隆时的参考编码耗时（上游称克隆首包由 ~900 ms 降至 ~280 ms；~80 ms 为预热服务的热态首包）。注意结合 [鲸鱼娘调研](../../research/jingjing-voice-BV1Uh2wzXEVF.md) 经验：用 **10 秒多句等响度拼接参考母带** + `cfg_scale=2`（普通日常用 `1.0`）可显著防强情绪变声。
 5. **原生流式与取消机制**：
    - HTTP `POST /v1/audio/speech`（兼容 OpenAI JSON）边生成边流式吐 PCM，**客户端断开即停止生成**；满槽时返回 `409`；
    - WebSocket（默认 HTTP 端口 + 1）用文本帧传 JSON 控制（`start`/`text`/`flush`/`instruction`/`cancel`/`end`），二进制帧传 PCM16，天然适配二期 LLM 流式喂入与打断；
@@ -74,7 +74,7 @@
 
 ## 5　2026 候选 TTS 模型筛选总表（按 4965 MiB 显存预算与少造轮子口径）
 
-完整 16 模型明细见 [2026 TTS 横向调研](../research/tts-landscape-hewkick-2026.md)（以下上游数据均不作验收依据，启用前须本机实测）：
+完整 16 模型明细见 [2026 TTS 横向调研](../../research/tts-landscape-hewkick-2026.md)（以下上游数据均不作验收依据，启用前须本机实测）：
 
 | 分层 | 模型 | 核心判断 | 项目定位与触发时机 |
 |---|---|---|---|
